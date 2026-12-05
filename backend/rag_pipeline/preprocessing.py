@@ -13,6 +13,11 @@ try:
 except ImportError:
     _DOCX_AVAILABLE = False
 
+_TEXT_TRANSLATIONS = str.maketrans({
+    '‘': "'", '’': "'", '“': '"', '”': '"',
+    'ﬀ': 'ff', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ﬅ': 'st', 'ﬆ': 'st',
+})
+
 class DocumentProcessor:
     def __init__(self, chunk_size=350, chunk_overlap=50, max_tokens_per_chunk=512):
         """
@@ -89,56 +94,19 @@ class DocumentProcessor:
         if not text:
             return ""
         
-        # Remove excessive whitespace and normalize
-        text = re.sub(r'\s+', ' ', text)  # Replace multiple spaces/newlines with single space
-        text = re.sub(r'\n+', '\n', text)  # Normalize multiple newlines
-        
+        # Strip extraction markers and repair hyphenated line wraps before flattening whitespace.
+        text = re.sub(r'^--- Page \d+ ---[ \t]*\r?$', '', text, flags=re.MULTILINE)
+        text = re.sub(r'(?<=[A-Za-z]{2})[-\u00ad][ \t]*\r?\n[ \t]*(?=[a-z]{2})', '', text)
+        text = text.translate(_TEXT_TRANSLATIONS)
+
         # Remove unwanted special characters but keep punctuation
         text = re.sub(r'[^\w\s\.\,\!\?\;\:\-\(\)\[\]\{\}\"\'\/\\\@\#\$\%\^\&\*\+\=\~\`]', '', text)
-        
-        # Remove page markers that were added during extraction
-        text = re.sub(r'\n--- Page \d+ ---\n', '\n', text)
-        
+
         # Clean up extra spaces around punctuation
+        text = re.sub(r'\s+', ' ', text)
         text = re.sub(r'\s+([\.!?;:])', r'\1', text)
-        text = re.sub(r'([\.!?;:])\s+', r'\1 ', text)
-        
-        # Normalize quotes
-        text = re.sub(r"[‘’]", "'", text)
-        text = re.sub(r'[“”]', '"', text)
 
-        # Fix PDF line-break hyphenation artifacts (e.g. "profes- sional" -> "professional")
-        text = re.sub(
-            r'([A-Za-z]{2,})-\s+([a-z]{2,})',
-            lambda m: m.group(1) + m.group(2),
-            text
-        )
-
-        # Fix OCR word-split artifacts common in PyPDF2 output
-        # e.g. "Mos t" -> "Most", "Templa te" -> "Template"
-        _COMMON_WORDS = {
-            'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'her',
-            'was', 'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his', 'how',
-            'its', 'may', 'now', 'own', 'see', 'two', 'use', 'way', 'who', 'did',
-            'let', 'put', 'say', 'too', 'any', 'new', 'try', 'via', 'per', 'off',
-        }
-        text = re.sub(
-            r'\b([A-Za-z]{2,5})\s+([a-z]{2,5})\b',
-            lambda m: (
-                m.group(1) + m.group(2)
-                if m.group(2) not in _COMMON_WORDS
-                else m.group(0)
-            ),
-            text
-        )
-
-        # Remove double spaces from above substitutions
-        text = re.sub(r'  +', ' ', text)
-        
-        # Strip leading/trailing whitespace
-        text = text.strip()
-        
-        return text
+        return text.strip()
 
     def segment_sentences(self, text: str) -> List[str]:
         """

@@ -1,0 +1,517 @@
+{
+  "finished_at": "2026-12-05T09:46:21.192973+00:00",
+  "model": "openai/gpt-oss-120b",
+  "top_k": 5,
+  "spacing_seconds": 4,
+  "retrieval_rerun": false,
+  "results": [
+    {
+      "id": "q01",
+      "question": "How many thoughtful comments per day does the growth strategy recommend for the first 1,000 followers?",
+      "answer": "The strategy advises leaving **10 to 20 thoughtful, multi‑sentence comments each day** while targeting the first 1,000 followers [1].",
+      "sources": [
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 3,
+          "similarity_score": 0.739763,
+          "chunk_id": "f9ed6556-e1f1-4cb3-8d65-8f2dde6a56af",
+          "citation_number": 1
+        }
+      ],
+      "citation_numbers": [
+        1
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 921.6674999915995,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q02",
+      "question": "According to the growth strategy, what share of initial post reach can go beyond the creator's immediate network?",
+      "answer": "Up to 60 percent of a post’s initial reach can be delivered to interest‑based clusters outside the creator’s immediate network[4].",
+      "sources": [
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 0,
+          "similarity_score": 0.67255163,
+          "chunk_id": "0a43f711-7580-40d5-8033-ab1ed7c260b2",
+          "citation_number": 4
+        }
+      ],
+      "citation_numbers": [
+        4
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 16122.938700020313,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q03",
+      "question": "How often should someone with 1,000 to 10,000 followers publish, according to the growth strategy?",
+      "answer": "Publish 3 to 4 times each week; daily posting or multiple posts in a single day is penalized at this follower range[1][4]",
+      "sources": [
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 3,
+          "similarity_score": 0.74809074,
+          "chunk_id": "f9ed6556-e1f1-4cb3-8d65-8f2dde6a56af",
+          "citation_number": 1
+        },
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 9,
+          "similarity_score": 0.6726206,
+          "chunk_id": "16db8cd9-5b6b-4c23-be49-eb3b41ea22f9",
+          "citation_number": 4
+        }
+      ],
+      "citation_numbers": [
+        1,
+        4
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 36321.80470001185,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q04",
+      "question": "According to the growth document, how are comments exceeding 15 words weighted compared with shorter replies?",
+      "answer": "Comments that are longer than 15 words receive about 2.5 times the algorithmic weight of shorter replies[1].",
+      "sources": [
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 1,
+          "similarity_score": 0.66500545,
+          "chunk_id": "5037fda8-2079-4f52-8e79-ab4058774737",
+          "citation_number": 1
+        }
+      ],
+      "citation_numbers": [
+        1
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 18998.015800025314,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q05",
+      "question": "What PDF carousel length does the growth strategy recommend for architecture explanations?",
+      "answer": "The strategy advises using PDF carousels that are 7 to 12 slides long for explaining system architectures. [2][3]",
+      "sources": [
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 2,
+          "similarity_score": 0.703285,
+          "chunk_id": "8c5233dc-1d4a-49a2-a539-be31c0bb798b",
+          "citation_number": 2
+        },
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 9,
+          "similarity_score": 0.67407966,
+          "chunk_id": "16db8cd9-5b6b-4c23-be49-eb3b41ea22f9",
+          "citation_number": 3
+        }
+      ],
+      "citation_numbers": [
+        2,
+        3
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 29871.56950001372,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q06",
+      "question": "What duration does the growth strategy recommend for short vertical videos?",
+      "answer": "The strategy advises keeping short vertical videos to about 45‑90 seconds in length. [1][3][5]",
+      "sources": [
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 11,
+          "similarity_score": 0.6964171,
+          "chunk_id": "fda75616-5396-469d-8232-e153a12a950b",
+          "citation_number": 1
+        },
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 9,
+          "similarity_score": 0.64453405,
+          "chunk_id": "16db8cd9-5b6b-4c23-be49-eb3b41ea22f9",
+          "citation_number": 3
+        },
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 8,
+          "similarity_score": 0.6373314,
+          "chunk_id": "92e2f14e-66d2-42a4-845c-2952f33f269c",
+          "citation_number": 5
+        }
+      ],
+      "citation_numbers": [
+        1,
+        3,
+        5
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 38215.844099991955,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q07",
+      "question": "According to the growth strategy, how does receiving a reply to a DM affect visibility of the next post?",
+      "answer": "Receiving a reply to a direct message triggers a hidden algorithmic rule that makes the peer 90 percent more likely to see the creator’s next organic post in their feed[3].",
+      "sources": [
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 4,
+          "similarity_score": 0.6753105,
+          "chunk_id": "5b2051cf-6695-4123-83f5-cc52c6860bec",
+          "citation_number": 3
+        }
+      ],
+      "citation_numbers": [
+        3
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 25167.949299968313,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q08",
+      "question": "According to the growth document, what visibility boost is associated with responding to comments within 60 minutes?",
+      "answer": "Responding to early comments within the first 60 minutes secures a **35 % visibility boost**[4].",
+      "sources": [
+        {
+          "filename": "LinkedIn Growth Strategy for Tech Professionals.pdf",
+          "chunk_index": 9,
+          "similarity_score": 0.68056726,
+          "chunk_id": "16db8cd9-5b6b-4c23-be49-eb3b41ea22f9",
+          "citation_number": 4
+        }
+      ],
+      "citation_numbers": [
+        4
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 39045.14030000428,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q09",
+      "question": "What are the five blocks of the About section in the LinkedIn Optimization Toolkit?",
+      "answer": "The About section should be built with five blocks:\n\n- a contrarian hook  \n- specific proof  \n- method or thinking  \n- stack  \n- a call‑to‑action (CTA)  \n\n[2]",
+      "sources": [
+        {
+          "filename": "LinkedIn Optimization Toolkit.pdf",
+          "chunk_index": 4,
+          "similarity_score": 0.7224282,
+          "chunk_id": "4f1cdb3d-5278-497a-8dfb-31860660c999",
+          "citation_number": 2
+        }
+      ],
+      "citation_numbers": [
+        2
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 22965.414400037844,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q10",
+      "question": "What should go in each of the three Featured slots according to the LinkedIn Optimization Toolkit?",
+      "answer": "Slot 1 – **The System Proof**: a link to your strongest portfolio piece, case study or deployed system that includes measurable outcomes (e.g., a GitHub repo with architecture diagram, cost breakdown and performance metrics) [1][3].\n\nSlot 2 – **The Thinking Proof**: your highest‑engagement LinkedIn post or article that demonstrates clear communication of complex ideas and shows that others find your thinking valuable [1][3].\n\nSlot 3 – **The Visual Proof**: a visual artifact such as an architecture diagram or cost‑analysis document (PDF, blog post, etc.) that provides visual evidence of system‑level thinking [1][3].",
+      "sources": [
+        {
+          "filename": "LinkedIn Optimization Toolkit.pdf",
+          "chunk_index": 4,
+          "similarity_score": 0.75407434,
+          "chunk_id": "4f1cdb3d-5278-497a-8dfb-31860660c999",
+          "citation_number": 1
+        },
+        {
+          "filename": "LinkedIn Optimization Toolkit.pdf",
+          "chunk_index": 5,
+          "similarity_score": 0.72478163,
+          "chunk_id": "85418948-aa51-4dc7-85bd-2ed1610df727",
+          "citation_number": 3
+        }
+      ],
+      "citation_numbers": [
+        1,
+        3
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 26235.470900021028,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q11",
+      "question": "What connection acceptance rate should be checked at the day-14 audit in the toolkit?",
+      "answer": "The day‑14 audit should verify that your connection acceptance rate is at least 40 % (target 40 %+). [2]",
+      "sources": [
+        {
+          "filename": "LinkedIn Optimization Toolkit.pdf",
+          "chunk_index": 7,
+          "similarity_score": 0.5566936,
+          "chunk_id": "d97d806a-aa8b-4646-86e7-51526f74e78e",
+          "citation_number": 2
+        }
+      ],
+      "citation_numbers": [
+        2
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 27939.750000019558,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q12",
+      "question": "What core question must a headline answer according to the LinkedIn Optimization Toolkit?",
+      "answer": "Your headline must answer the single question: **what outcome you deliver and for whom**[1].",
+      "sources": [
+        {
+          "filename": "LinkedIn Optimization Toolkit.pdf",
+          "chunk_index": 0,
+          "similarity_score": 0.7525262,
+          "chunk_id": "eb331d1e-ff18-4bc1-bee5-ad7afdbd796e",
+          "citation_number": 1
+        }
+      ],
+      "citation_numbers": [
+        1
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 22344.221199979074,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q13",
+      "question": "Should the profile location reflect the current city or target job market, according to the toolkit?",
+      "answer": "The toolkit advises setting your LinkedIn location to the target job market rather than the city where you currently live (if they differ)[2].",
+      "sources": [
+        {
+          "filename": "LinkedIn Optimization Toolkit.pdf",
+          "chunk_index": 4,
+          "similarity_score": 0.6632475,
+          "chunk_id": "4f1cdb3d-5278-497a-8dfb-31860660c999",
+          "citation_number": 2
+        }
+      ],
+      "citation_numbers": [
+        2
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 19029.69850000227,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q14",
+      "question": "How many pages are included in the basic VW website setup?",
+      "answer": "The basic VW website setup includes up to 5 pages. [1]",
+      "sources": [
+        {
+          "filename": "VW Website Packages.pdf",
+          "chunk_index": 0,
+          "similarity_score": 0.6387425,
+          "chunk_id": "170129f8-ffff-4c5e-be0a-9292d73f7c1f",
+          "citation_number": 1
+        }
+      ],
+      "citation_numbers": [
+        1
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 18663.931699993555,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q15",
+      "question": "How long is support and maintenance included in the VW Growth Package?",
+      "answer": "The VW Growth Package includes three months of support and maintenance [1].",
+      "sources": [
+        {
+          "filename": "VW Website Packages.pdf",
+          "chunk_index": 0,
+          "similarity_score": 0.6103967,
+          "chunk_id": "170129f8-ffff-4c5e-be0a-9292d73f7c1f",
+          "citation_number": 1
+        }
+      ],
+      "citation_numbers": [
+        1
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 36071.275099995546,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q16",
+      "question": "How many blogs and what search optimizations are included in the VW Growth Package?",
+      "answer": "The VW Growth Package includes 3 blogs to be written and published, and it provides search‑related optimizations consisting of SEO & AEO optimization together with keyword research [1].",
+      "sources": [
+        {
+          "filename": "VW Website Packages.pdf",
+          "chunk_index": 0,
+          "similarity_score": 0.63376915,
+          "chunk_id": "170129f8-ffff-4c5e-be0a-9292d73f7c1f",
+          "citation_number": 1
+        }
+      ],
+      "citation_numbers": [
+        1
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 21209.473600029014,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q17",
+      "question": "Does the VW Lead Generation package include Google Business and Search Console setup?",
+      "answer": "Yes, the VW Lead Generation package includes Google Business and Search Console setup as one of its additional features[1].",
+      "sources": [
+        {
+          "filename": "VW Website Packages.pdf",
+          "chunk_index": 0,
+          "similarity_score": 0.626467,
+          "chunk_id": "170129f8-ffff-4c5e-be0a-9292d73f7c1f",
+          "citation_number": 1
+        }
+      ],
+      "citation_numbers": [
+        1
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 28012.94929999858,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q18",
+      "question": "Which two contact phone numbers are listed in the VW website packages document?",
+      "answer": "The VW website packages list the contact numbers 703‑980‑3042 and 866‑874‑1902[1].",
+      "sources": [
+        {
+          "filename": "VW Website Packages.pdf",
+          "chunk_index": 0,
+          "similarity_score": 0.57684,
+          "chunk_id": "170129f8-ffff-4c5e-be0a-9292d73f7c1f",
+          "citation_number": 1
+        }
+      ],
+      "citation_numbers": [
+        1
+      ],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 22139.11350001581,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q19",
+      "question": "What exact monthly price in rupees is listed for the VW Growth Package?",
+      "answer": "I don’t have enough information in the provided documents to state the exact monthly price in rupees for the VW Growth Package. The sources describe the package’s features but do not include any pricing details.",
+      "sources": [],
+      "citation_numbers": [],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 27116.919499996584,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q20",
+      "question": "How many calendar days does VW promise to deliver the basic website?",
+      "answer": "I do not have enough information in the provided documents to state how many calendar days VW promises to deliver the basic website. The excerpt about the website packages lists features but does not include a delivery timeframe.",
+      "sources": [],
+      "citation_numbers": [],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 18936.136000033002,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q21",
+      "question": "What is Airbnb's cancellation refund policy according to the uploaded documents?",
+      "answer": "I do not have enough information in the uploaded documents to describe Airbnb’s cancellation refund policy. The provided sources discuss LinkedIn content strategies and website development packages, but they contain no details about Airbnb or its refund policies.",
+      "sources": [],
+      "citation_numbers": [],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 26085.996000037994,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q22",
+      "question": "What is the date of birth of the founder of VW according to these documents?",
+      "answer": "I do not have enough information in the provided documents to determine the founder of VW’s date of birth. The available sources discuss LinkedIn optimization, growth strategies, and website packages, but none mention VW’s founder or any birthdate.",
+      "sources": [],
+      "citation_numbers": [],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 16778.570999973454,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q23",
+      "question": "Using only the selected website document, what are the five blocks of a LinkedIn About section?",
+      "answer": "I do not have enough information in the uploaded document to list the five blocks of a LinkedIn About section.",
+      "sources": [],
+      "citation_numbers": [],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 4473.016699950676,
+      "model_used": "openai/gpt-oss-120b"
+    },
+    {
+      "id": "q24",
+      "question": "Using only the selected toolkit document, how many pages does VW's basic website package include?",
+      "answer": "I do not have enough information in the provided documents to determine how many pages VW’s basic website package includes. The available excerpts discuss a LinkedIn Optimization Toolkit and do not mention VW, website packages, or page counts.",
+      "sources": [],
+      "citation_numbers": [],
+      "unicode_citation_brackets_remained": false,
+      "source_label_remained": false,
+      "generation_failed": false,
+      "generation_ms": 21719.18899996672,
+      "model_used": "openai/gpt-oss-120b"
+    }
+  ]
+}

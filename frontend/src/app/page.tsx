@@ -368,7 +368,9 @@ function formatBytes(bytes: number) {
 }
 
 function cleanAssistantResponse(content: string) {
-  return content.replace(/^\s*\*\*Direct Answer\*\*\s*:?[ \t]*/i, "");
+  return content
+    .replace(/^\s*\*\*Direct Answer\*\*\s*:?[ \t]*/i, "")
+    .replace(/[【［]\s*(\d+(?:\s*[,，]\s*\d+)*)\s*(?:†\s*L\d+(?:\s*[-–]\s*L?\d+)?)?\s*[】］]/gi, "[$1]");
 }
 
 // Prefixes that keep their hyphen when the model joins words with one (pre-fill, self-serve).
@@ -400,16 +402,19 @@ function tidyAnswer(content: string) {
 
 // Markdown turns `[n]` markers into citation chips; split grouped `[1, 2]` into `[1][2]`.
 function splitCitationGroups(content: string) {
-  return content.replace(/\[(\d+(?:\s*[,，]\s*\d+)+)\]/g, (_, group: string) =>
+  return content.replace(/\[\s*(\d+(?:\s*[,，]\s*\d+)*)\s*\]/g, (_, group: string) =>
     group.split(/[,，]/).map((n) => `[${n.trim()}]`).join(""),
   );
 }
 
 function citationSources(sources?: Source[] | null) {
   const byNumber = new Map<number, CitationSource>();
+  const numberedSources = new Set((sources ?? []).map((source) => source.citation_number));
   // Saved conversations come back from the API with `sources: null`.
   (sources ?? []).forEach((source, index) => {
     const number = source.citation_number ?? index + 1;
+    // Keep the legacy fallback from taking a number assigned by the backend.
+    if (source.citation_number == null && numberedSources.has(number)) return;
     if (!byNumber.has(number)) byNumber.set(number, { title: source.filename || "Document" });
   });
   return byNumber;

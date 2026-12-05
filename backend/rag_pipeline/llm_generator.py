@@ -6,10 +6,12 @@ Supports multiple models with fallback routing and exponential backoff
 import os
 import logging
 import re
+from email.utils import parsedate_to_datetime
+from math import isfinite
 from typing import List, Dict, Any, Optional
-from groq import Groq
+from groq import Groq, RateLimitError
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from dotenv import load_dotenv
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 import openai
@@ -21,17 +23,49 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Citation markers the model may emit: [1], [1, 2], [1][2], and the full-width
-# 【1】 that some models (e.g. gpt-oss) prefer despite the prompt.
-_CITATION_PATTERN = re.compile(r'[\[【]\s*(\d+(?:\s*[,，]\s*\d+)*)\s*[\]】]')
-_FULLWIDTH_CITATION = re.compile(r'【\s*(\d+(?:\s*[,，]\s*\d+)*)\s*】')
+_CITATION_PATTERN = re.compile(r'\[(\d+(?:, \d+)*)\]')
+_MODEL_CITATION_PATTERN = re.compile(
+    r'[\[【［]\s*(\d+(?:\s*[,，]\s*\d+)*)\s*(?:†\s*L\d+(?:\s*[-–]\s*L?\d+)?)?\s*[\]】］]'
+    r'|\bSource[^\S\r\n]+(\d+)\b',
+    re.IGNORECASE
+)
+_STREAM_CITATION_TAIL = re.compile(
+    r'[\[【［][\d\s,，†L\-–]*\Z|\bSource[^\S\r\n]+\d*\Z|\w+\Z',
+    re.IGNORECASE
+)
+_GENERATION_BACKOFF = wait_exponential(multiplier=2, max=30)
 
 
 def normalize_citations(text: str) -> str:
-    """Rewrite full-width 【1】 citations as [1] so answers render consistently."""
-    return _FULLWIDTH_CITATION.sub(
-        lambda m: "[" + re.sub(r'\s*[,，]\s*', ", ", m.group(1)) + "]", text or ""
+    """Rewrite citation variants as square-bracket source numbers."""
+    return _MODEL_CITATION_PATTERN.sub(
+        lambda m: "[" + re.sub(r'\s*[,，]\s*', ", ", m.group(1) or m.group(2)) + "]",
+        text or ""
     )
+
+
+def _wait_for_generation_retry(retry_state) -> float:
+    delay = _GENERATION_BACKOFF(retry_state)
+    error = retry_state.outcome.exception()
+    if not isinstance(error, RateLimitError):
+        return delay
+
+    retry_after = error.response.headers.get("Retry-After")
+    if not retry_after:
+        return delay
+
+    try:
+        seconds = float(retry_after)
+    except ValueError:
+        try:
+            retry_date = parsedate_to_datetime(retry_after)
+        except ValueError:
+            return delay
+        if retry_date.tzinfo is None:
+            retry_date = retry_date.replace(tzinfo=timezone.utc)
+        seconds = (retry_date - datetime.now(timezone.utc)).total_seconds()
+
+    return max(delay, seconds) if isfinite(seconds) else delay
 
 
 class LLMGenerator:
@@ -66,8 +100,8 @@ class LLMGenerator:
             )
         
         try:
-            # Initialize Groq client
-            self.client = Groq(api_key=self.api_key)
+            # The generation retry policy owns backoff for both response modes.
+            self.client = Groq(api_key=self.api_key, max_retries=0)
             logger.info(f"Groq LLM initialized successfully with model: {self.model_name}")
             
             # Initialize fallback client (OpenAI) if available
@@ -101,11 +135,11 @@ class LLMGenerator:
     
     @retry(
         stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=30),
+        wait=_wait_for_generation_retry,
         retry=retry_if_exception_type((Exception,)),
         reraise=True
     )
-    def _generate_with_primary(self, messages: List[Dict[str, str]]) -> Any:
+    def _generate_with_primary(self, messages: List[Dict[str, str]], stream: bool = False) -> Any:
         """Generate response using primary Groq client with exponential backoff"""
         logger.info("Attempting generation with primary Groq client")
         response = self.client.chat.completions.create(
@@ -113,7 +147,7 @@ class LLMGenerator:
             messages=messages,
             max_tokens=self.max_tokens,
             temperature=self.temperature,
-            stream=False
+            stream=stream
         )
         return response
     
@@ -273,8 +307,8 @@ class LLMGenerator:
         # Find all citation numbers in the generated text
         cited_numbers = set()
         
-        for match in _CITATION_PATTERN.finditer(generated_text or ""):
-            for number in re.split(r'\s*[,，]\s*', match.group(1)):
+        for match in _CITATION_PATTERN.finditer(normalize_citations(generated_text)):
+            for number in match.group(1).split(", "):
                 cited_numbers.add(int(number))
         
         # Return only the sources that were cited (convert to 0-based indexing)
@@ -305,6 +339,8 @@ INSTRUCTIONS:
 3. When referencing information from sources, use numbered citations [1], [2], [3], etc.
 4. If there's conflicting info, acknowledge it instead of ignoring.
 5. Answer in plain, readable prose; add structure only where it helps.
+6. Check every retrieved passage, including lists and package features, before saying an item is not included.
+7. Do not invent packages, plans, prices, or expansions or meanings of names and acronyms that the documents do not state. Keep recommendations and features tied to the stage or package stated in the documents.
 
 CITATION RULES:
 - Each source in the context is numbered (Source 1, Source 2, etc.)
@@ -376,29 +412,35 @@ Please answer the question based on the provided context."""
             user_prompt = self._create_user_prompt(query, context)
             
             # Generate streaming response
-            stream = self.client.chat.completions.create(
-                model=self.model_name,
-                messages=[
+            stream = self._generate_with_primary(
+                [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
                 ],
-                max_tokens=self.max_tokens,
-                temperature=self.temperature,
                 stream=True
             )
             
             generated_parts = []
+            pending = ""
             for chunk in stream:
-                if chunk.choices[0].delta.content is not None:
-                    generated_parts.append(chunk.choices[0].delta.content)
-                    yield {
-                        "content": chunk.choices[0].delta.content,
-                        "done": False
-                    }
-            
-            # Send the finished answer with citations normalized (as generate_response does),
-            # so the client can swap it in for the raw streamed text.
-            full_text = normalize_citations("".join(generated_parts))
+                if not chunk.choices or not chunk.choices[0].delta.content:
+                    continue
+                pending += chunk.choices[0].delta.content
+                # Keep a partial marker or word until the next delta confirms its end.
+                tail = _STREAM_CITATION_TAIL.search(pending)
+                end = tail.start() if tail else len(pending)
+                if end:
+                    content = normalize_citations(pending[:end])
+                    generated_parts.append(content)
+                    yield {"content": content, "done": False}
+                    pending = pending[end:]
+
+            if pending:
+                content = normalize_citations(pending)
+                generated_parts.append(content)
+                yield {"content": content, "done": False}
+
+            full_text = "".join(generated_parts)
             # Only return sources that the completed answer actually cited.
             yield {
                 "content": "",
