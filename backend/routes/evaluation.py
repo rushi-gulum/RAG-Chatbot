@@ -5,7 +5,7 @@ Evaluation API Routes for RAG System
 Provides REST API endpoints for running evaluations including RAGAS.
 """
 
-from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks, Request
 from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Optional
 import logging
@@ -56,7 +56,8 @@ evaluation_results = {}
 @router.post("/ragas/quick", response_model=RAGASQuickResponse)
 @rate_limit("5/minute")  # Limit due to computational cost
 async def run_quick_ragas_evaluation(
-    request: QuickEvaluationRequest,
+    request: Request,
+    payload: QuickEvaluationRequest,
     current_user: dict = Depends(require_auth)
 ):
     """
@@ -73,15 +74,16 @@ async def run_quick_ragas_evaluation(
     
     try:
         # Initialize pipeline evaluator
-        pipeline_evaluator = RAGPipelineEvaluator()
+        # Constructing the evaluator makes network calls; keep them off the event loop.
+        pipeline_evaluator = await asyncio.to_thread(RAGPipelineEvaluator)
         
         # Evaluate each query
         individual_results = []
-        for query_data in request.queries:
+        for query_data in payload.queries:
             result = await pipeline_evaluator.evaluate_pipeline_query(
                 question=query_data.query,
                 user_id=user_id,
-                top_k=request.top_k
+                top_k=payload.top_k
             )
             individual_results.append(result)
         
@@ -124,6 +126,8 @@ async def run_quick_ragas_evaluation(
         
         return response
         
+    except HTTPException:
+        raise
     except Exception as e:
         logging.error(f"RAGAS evaluation failed: {e}")
         raise HTTPException(status_code=500, detail=f"Evaluation failed: {str(e)}")
@@ -160,7 +164,8 @@ class BenchmarkRequest(BaseModel):
 @router.post("/benchmark")
 @rate_limit("2/minute")  # Very limited due to computational cost
 async def run_benchmark_evaluation(
-    request: BenchmarkRequest,
+    request: Request,
+    payload: BenchmarkRequest,
     background_tasks: BackgroundTasks,
     current_user: dict = Depends(require_auth)
 ):
@@ -178,14 +183,14 @@ async def run_benchmark_evaluation(
     
     # Convert queries to evaluation format
     evaluation_queries = [
-        EvaluationQuery(query=q) for q in request.queries
+        EvaluationQuery(query=q) for q in payload.queries
     ]
     
     # Store initial status
     evaluation_results[evaluation_id] = {
         "status": "running",
         "started_at": datetime.now().isoformat(),
-        "query_count": len(request.queries)
+        "query_count": len(payload.queries)
     }
     
     # Run evaluation in background
@@ -194,13 +199,13 @@ async def run_benchmark_evaluation(
         evaluation_id,
         evaluation_queries,
         user_id,
-        request.top_k
+        payload.top_k
     )
     
     return {
         "evaluation_id": evaluation_id,
         "status": "started",
-        "message": f"Benchmark evaluation started for {len(request.queries)} queries",
+        "message": f"Benchmark evaluation started for {len(payload.queries)} queries",
         "check_url": f"/evaluation/ragas/{evaluation_id}"
     }
 
@@ -214,7 +219,7 @@ async def run_background_evaluation(
     """Run evaluation in background and store results"""
     
     try:
-        pipeline_evaluator = RAGPipelineEvaluator()
+        pipeline_evaluator = await asyncio.to_thread(RAGPipelineEvaluator)
         individual_results = []
         
         for i, query_data in enumerate(queries):

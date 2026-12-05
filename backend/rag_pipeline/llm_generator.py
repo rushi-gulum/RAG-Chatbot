@@ -21,6 +21,19 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Citation markers the model may emit: [1], [1, 2], [1][2], and the full-width
+# 【1】 that some models (e.g. gpt-oss) prefer despite the prompt.
+_CITATION_PATTERN = re.compile(r'[\[【]\s*(\d+(?:\s*[,，]\s*\d+)*)\s*[\]】]')
+_FULLWIDTH_CITATION = re.compile(r'【\s*(\d+(?:\s*[,，]\s*\d+)*)\s*】')
+
+
+def normalize_citations(text: str) -> str:
+    """Rewrite full-width 【1】 citations as [1] so answers render consistently."""
+    return _FULLWIDTH_CITATION.sub(
+        lambda m: "[" + re.sub(r'\s*[,，]\s*', ", ", m.group(1)) + "]", text or ""
+    )
+
+
 class LLMGenerator:
     def __init__(
         self, 
@@ -181,7 +194,7 @@ class LLMGenerator:
                     raise primary_error
             
             # Extract response
-            generated_text = response.choices[0].message.content
+            generated_text = normalize_citations(response.choices[0].message.content)
             
             # Extract which sources were actually cited
             cited_sources = self._extract_cited_sources(generated_text, retrieved_chunks)
@@ -258,12 +271,11 @@ class LLMGenerator:
     def _extract_cited_sources(self, generated_text: str, retrieved_chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Extract only the sources that were actually cited in the response"""
         # Find all citation numbers in the generated text
-        citation_pattern = r'\[(\d+)\]'
         cited_numbers = set()
         
-        for match in re.finditer(citation_pattern, generated_text):
-            citation_num = int(match.group(1))
-            cited_numbers.add(citation_num)
+        for match in _CITATION_PATTERN.finditer(generated_text or ""):
+            for number in re.split(r'\s*[,，]\s*', match.group(1)):
+                cited_numbers.add(int(number))
         
         # Return only the sources that were cited (convert to 0-based indexing)
         cited_sources = []
@@ -292,7 +304,7 @@ INSTRUCTIONS:
 2. If the context is insufficient, say so clearly and suggest what info is missing.
 3. When referencing information from sources, use numbered citations [1], [2], [3], etc.
 4. If there's conflicting info, acknowledge it instead of ignoring.
-5. Always format the response in a clean, structured way.
+5. Answer in plain, readable prose; add structure only where it helps.
 
 CITATION RULES:
 - Each source in the context is numbered (Source 1, Source 2, etc.)
@@ -302,18 +314,25 @@ CITATION RULES:
 - ONLY cite sources that you actually reference in your answer
 
 FORMAT YOUR RESPONSE:
-- Start with a short, direct answer and then add supporting detail when useful.
-- Use bullet points or numbered lists for clarity with appropriate citations.
-- Highlight important terms in **bold**.
-- Keep it concise but informative.
+- Open with one or two plain sentences that answer the question directly. No title or heading line at the top.
+- Use a list only for three or more parallel items. Each item is one plain, complete sentence.
+- Use a numbered list (1., 2., 3.) for steps, a sequence, a ranking, or when the question asks for a number of items. Use bullets for other lists.
+- Do not start bullets with a bold label followed by a dash or colon (for example "**Billing** - ...").
+- Use **bold** rarely: at most one or two key terms in the whole answer.
+- Use headings only in long answers that cover clearly separate topics.
+- Keep it short: usually under 150 words, unless the question asks for detail.
 - Add citations [1], [2], etc. after statements that reference specific sources.
 - If no relevant information is available, state that you do not have enough information in the uploaded documents. Do not answer from general knowledge.
 
-STYLE:
-- Be professional but simple
-- Avoid large unstructured paragraphs
-- Ensure readability for both technical and non-technical users
-- Use citations [1], [2], etc. consistently throughout your response
+WRITING STYLE:
+- Write like a knowledgeable colleague: plain, direct and specific.
+- Never use em dashes or en dashes. Use a comma, colon, period or parentheses instead.
+- Avoid hyphenated word pairs. Write "practice management", "due diligence", "share transfer support", "runs on the firm's own servers", not "practice-management", "due-diligence", "share-transfer", "on-premise".
+- Keep a hyphen only where the source document spells a name or term that way (for example a product name or e-sign), and then use an ordinary hyphen, never a special hyphen character.
+- Avoid filler and stock phrasing such as "In summary", "Overall", "It's worth noting", "key features include", "comprehensive", "seamless", "robust", "leverage", "streamline" and "empower".
+- Do not end with a closing summary that repeats the answer.
+- Talk about what the documents say, not about the retrieval: never write "the excerpts", "the provided context", "Source 1" or "Source 2" in the text. The citation numbers already show where each point comes from.
+- Use citations [1], [2], etc. consistently throughout your response.
 """
     
     def _create_user_prompt(self, query: str, context: str) -> str:
@@ -377,11 +396,15 @@ Please answer the question based on the provided context."""
                         "done": False
                     }
             
+            # Send the finished answer with citations normalized (as generate_response does),
+            # so the client can swap it in for the raw streamed text.
+            full_text = normalize_citations("".join(generated_parts))
             # Only return sources that the completed answer actually cited.
             yield {
                 "content": "",
                 "done": True,
-                "sources": self._extract_cited_sources("".join(generated_parts), retrieved_chunks),
+                "response": full_text,
+                "sources": self._extract_cited_sources(full_text, retrieved_chunks),
                 "model_used": self.model_name
             }
             

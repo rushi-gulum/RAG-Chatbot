@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 import uvicorn
 import os
 from contextlib import asynccontextmanager
@@ -26,6 +27,7 @@ from database import init_database
 # Import routes
 from routes.documents import router as documents_router
 from api.chat_routes import router as chat_router
+from api.project_routes import router as project_router
 from routes.evaluation import router as evaluation_router
 
 # Import RAG routes (gracefully handle if dependencies not installed)
@@ -104,6 +106,7 @@ else:
 # Include routers
 app.include_router(documents_router)
 app.include_router(chat_router)
+app.include_router(project_router)
 app.include_router(evaluation_router)
 
 # Include RAG router if available
@@ -115,27 +118,31 @@ async def home():
     return {"message": "RAG Chatbot Backend API is running!"}
 
 @app.get("/health")
-async def health_check():
-    """Production-ready health check endpoint"""
+def health_check():
+    """Health check: returns 503 when the database is unreachable."""
     try:
-        # Test database connection (basic check)
-        from database.database import get_db_session
-        with get_db_session() as session:
-            session.execute("SELECT 1")
-        
+        from sqlalchemy import text
+        from database.database import SessionLocal
+
+        with SessionLocal() as session:
+            session.execute(text("SELECT 1"))
+
         db_status = "connected"
+        healthy = True
     except Exception as e:
-        db_status = f"error: {str(e)[:100]}"
-    
-    return {
-        "status": "healthy",
+        print(f"Health check database error: {e}")
+        db_status = "error"
+        healthy = False
+
+    return JSONResponse(status_code=200 if healthy else 503, content={
+        "status": "healthy" if healthy else "degraded",
         "environment": os.getenv("NODE_ENV", "development"),
         "version": "1.0.0",
         "database": db_status,
         "rag_pipeline": "available" if rag_available else "unavailable", 
         "security": "enabled" if security_available else "disabled",
         "timestamp": datetime.now().isoformat()
-    }
+    })
 
 if __name__ == "__main__":
     # Configuration for development

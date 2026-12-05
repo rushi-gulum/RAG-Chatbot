@@ -2,8 +2,8 @@
 Database package for RAG Chatbot
 """
 from .database import get_db, init_database, engine, SessionLocal
-from .models import ProcessedDocument, ChatSession, ChatMessage, DocumentChunk
-from .services import DocumentService, ChatService
+from .models import ProcessedDocument, ChatSession, ChatMessage, DocumentChunk, DocumentFile, Project
+from .services import DocumentService, ChatService, ProjectService
 
 __all__ = [
     "get_db",
@@ -14,6 +14,9 @@ __all__ = [
     "ChatSession", 
     "ChatMessage",
     "DocumentChunk",
+    "DocumentFile",
+    "Project",
     "DocumentService",
-    "ChatService"
+    "ChatService",
+    "ProjectService",
 ]

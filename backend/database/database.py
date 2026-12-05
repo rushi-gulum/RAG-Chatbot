@@ -31,7 +31,7 @@ from pathlib import Path
 from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from .models import Base
@@ -95,6 +95,30 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 def create_tables() -> None:
     """Create all SQLAlchemy-mapped tables if they don't already exist."""
     Base.metadata.create_all(bind=engine)
+    add_missing_columns()
+
+
+# Columns added after a table was first created. create_all() makes new tables but never
+# alters existing ones, so these are added here (nullable, so existing rows stay valid).
+_ADDED_COLUMNS = [
+    ("processed_documents", "project_id", "VARCHAR"),
+    ("chat_sessions", "project_id", "VARCHAR"),
+    ("chat_sessions", "is_archived", "BOOLEAN DEFAULT FALSE"),
+    ("projects", "is_archived", "BOOLEAN DEFAULT FALSE"),
+    ("projects", "is_default", "BOOLEAN DEFAULT FALSE"),
+]
+
+
+def add_missing_columns() -> None:
+    inspector = inspect(engine)
+    with engine.begin() as connection:
+        for table, column, column_type in _ADDED_COLUMNS:
+            if table not in inspector.get_table_names():
+                continue
+            if column in {existing["name"] for existing in inspector.get_columns(table)}:
+                continue
+            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}"))
+            connection.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_{column} ON {table} ({column})"))
 
 
 def get_db():

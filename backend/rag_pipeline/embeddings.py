@@ -116,6 +116,15 @@ class EmbeddingGenerator:
             embedded_chunks.append(copy)
         return embedded_chunks
 
+    def get_model_info(self) -> Dict[str, Any]:
+        """Describe the embedding model (used by /rag/health)."""
+        return {
+            "provider": self.provider,
+            "model_name": self.model_name,
+            "embedding_dim": self.embedding_dim,
+            "batch_size": self.batch_size,
+        }
+
     def embed_query(self, query: str) -> np.ndarray:
         if not query.strip():
             raise ValueError("Query cannot be empty")

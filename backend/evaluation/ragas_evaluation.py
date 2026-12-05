@@ -352,11 +352,14 @@ class RAGPipelineEvaluator:
         start_time = asyncio.get_event_loop().time()
         
         # 1. Retrieve context
-        results = self.vector_store.search_by_query(
+        # Retrieval and generation are blocking network calls; run them in a
+        # worker thread so they don't stall the server's event loop.
+        results = await asyncio.to_thread(
+            self.vector_store.search_by_query,
             query=question,
             embedder=self.embedder,
             top_k=top_k,
-            filter_criteria={"user_id": user_id}
+            filter_criteria={"user_id": user_id},
         )
         
         # Extract context texts
@@ -375,7 +378,9 @@ class RAGPipelineEvaluator:
         # 2. Generate answer
         response = {}
         try:
-            response = self.llm_generator.generate_response(question, results)
+            response = await asyncio.to_thread(
+                self.llm_generator.generate_response, question, results
+            )
             answer = response.get("response", "")
         except Exception as e:
             logging.error(f"Answer generation failed: {e}")

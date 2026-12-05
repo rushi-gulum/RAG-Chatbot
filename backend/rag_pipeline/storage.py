@@ -67,29 +67,45 @@ class VectorStore:
     def _ensure_collection(self):
         """Create the collection if it doesn't already exist."""
 
-        if self.client.collection_exists(self.collection_name):
-            return
+        if not self.client.collection_exists(self.collection_name):
 
-        logger.info(
-            f"Creating Qdrant collection '{self.collection_name}'"
-        )
+            logger.info(
+                f"Creating Qdrant collection '{self.collection_name}'"
+            )
 
-        self.client.create_collection(
-            collection_name=self.collection_name,
-            vectors_config=models.VectorParams(
-                size=384,
-                distance=models.Distance.COSINE,
-            ),
-        )
+            self.client.create_collection(
+                collection_name=self.collection_name,
+                vectors_config=models.VectorParams(
+                    size=384,
+                    distance=models.Distance.COSINE,
+                ),
+            )
 
-        logger.info(
-            f"Created collection '{self.collection_name}' "
-            f"with 384-dimensional cosine vectors"
-        )
+            logger.info(
+                f"Created collection '{self.collection_name}' "
+                f"with 384-dimensional cosine vectors"
+            )
 
-        # Create payload indexes required for filtering.
-        # Qdrant Cloud requires an index before any filtered query can run.
-        for field in ("user_id", "document_id"):
+        self._ensure_payload_indexes()
+
+    # Every payload field used in a search filter. Qdrant Cloud rejects
+    # filtered queries on fields that have no index.
+    FILTER_FIELDS = ("user_id", "document_id", "embedding_model")
+
+    def _ensure_payload_indexes(self):
+        """Create any missing payload indexes (also on pre-existing collections)."""
+
+        try:
+            existing = set(
+                (self.client.get_collection(self.collection_name).payload_schema or {}).keys()
+            )
+        except Exception as e:
+            logger.warning(f"Could not read payload indexes: {e}")
+            existing = set()
+
+        for field in self.FILTER_FIELDS:
+            if field in existing:
+                continue
             try:
                 self.client.create_payload_index(
                     collection_name=self.collection_name,
@@ -458,10 +474,22 @@ class VectorStore:
 
                 except Exception as db_error:
 
-                    logger.warning(
+                    # Without a database record the document would never show
+                    # up in the user's library, so undo the vector write and
+                    # report the upload as failed instead of leaving orphans.
+                    logger.error(
                         "Failed to mark document "
                         f"as processed: {db_error}"
                     )
+                    db_session.rollback()
+                    self._delete_points(document_id, user_id)
+
+                    return {
+                        "status": "error",
+                        "message": "Failed to record document in database",
+                        "valid_chunks": valid_chunks,
+                        "failed_chunks": failed_chunks,
+                    }
 
             logger.info(
                 f"Qdrant storage completed: {result}"
@@ -492,14 +520,19 @@ class VectorStore:
                         file_hash,
                         file_size,
                         document_id,
+                        user_id,
                     )
 
                 except Exception as db_error:
 
+                    db_session.rollback()
                     logger.warning(
                         "Failed to mark document "
                         f"as failed: {db_error}"
                     )
+
+            # Remove any batches that did make it into Qdrant before the failure.
+            self._delete_points(document_id, user_id)
 
             return {
                 "status": "error",
@@ -520,6 +553,26 @@ class VectorStore:
                     db_session.close()
                 except Exception:
                     pass
+
+    def _delete_points(self, document_id: Optional[str], user_id: Optional[str]) -> None:
+        """Best-effort removal of a document's points (used to undo partial writes)."""
+        if not document_id:
+            return
+        criteria = {"document_id": document_id}
+        if user_id:
+            criteria["user_id"] = user_id
+        try:
+            self.client.delete(
+                collection_name=self.collection_name,
+                points_selector=models.FilterSelector(
+                    filter=self._build_filter(filter_criteria=criteria)
+                ),
+                wait=True,
+            )
+        except Exception as cleanup_error:
+            logger.error(
+                f"Failed to clean up points for document {document_id}: {cleanup_error}"
+            )
 
     def search_similar_chunks(
         self,
@@ -598,11 +651,12 @@ class VectorStore:
 
         except Exception as e:
 
+            # Re-raise: an outage must not look like "no relevant documents".
             logger.error(
                 f"Qdrant search failed: {e}"
             )
 
-            return []
+            raise
 
     def search_by_query(
         self,
@@ -637,11 +691,12 @@ class VectorStore:
 
         except Exception as e:
 
+            # Re-raise: an outage must not look like "no relevant documents".
             logger.error(
                 f"Query search failed: {e}"
             )
 
-            return []
+            raise
     
     def search_by_query_with_reranking(
         self,
@@ -694,6 +749,31 @@ class VectorStore:
                 filter_criteria=filter_criteria,
                 document_ids=document_ids
             )
+
+    def get_chunk(self, chunk_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        """One stored chunk by its point ID, only if it belongs to this user."""
+        try:
+            records = self.client.retrieve(
+                collection_name=self.collection_name,
+                ids=[chunk_id],
+                with_payload=True,
+                with_vectors=False,
+            )
+        except Exception as e:
+            logger.error(f"Failed to retrieve chunk: {e}")
+            return None
+        if not records:
+            return None
+        payload = records[0].payload or {}
+        if payload.get("user_id") != user_id:
+            return None
+        return {
+            "chunk_id": str(records[0].id),
+            "text": payload.get("text", ""),
+            "document_id": payload.get("document_id"),
+            "chunk_index": payload.get("chunk_index"),
+            "filename": payload.get("filename"),
+        }
 
     def get_document_chunks(
         self,
