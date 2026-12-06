@@ -1385,6 +1385,13 @@ export default function Home() {
     else setIsLibraryOpen(true);
   };
 
+  // Straight to the file picker, like an attachment pin; the library opens beside it to show the
+  // upload's progress.
+  const attachDocuments = () => {
+    openLibrary();
+    filePickerRef.current?.click();
+  };
+
   const toggleLibrary = () => {
     const width = rootRef.current?.offsetWidth ?? Infinity;
     if (width <= MOBILE_MAX_WIDTH) setIsLibraryDialogOpen(true);
@@ -2224,7 +2231,16 @@ export default function Home() {
         ) : undefined
       }
       headerActions={
-        <Button label="Add or choose documents" variant="ghost" size="sm" isIconOnly icon={<Icon icon={PaperClipIcon} size="sm" />} onClick={openLibrary} />
+        <Button
+          label="Attach documents"
+          tooltip="Attach documents"
+          variant="ghost"
+          size="sm"
+          isIconOnly
+          icon={<Icon icon={PaperClipIcon} size="sm" />}
+          isDisabled={isSignedOut}
+          onClick={attachDocuments}
+        />
       }
       sendActions={<ChatDictationButton dictation={dictation} size="sm" label="Ask by voice" />}
     />
@@ -2269,11 +2285,7 @@ export default function Home() {
       documents={selectedDocumentItems.length ? selectedDocumentItems : documents}
       projectName={activeProject?.name}
       onAsk={(question) => void submitQuery(question)}
-      onAdd={() => {
-        // Go straight to the file picker; the library opens beside it to show the upload's progress.
-        openLibrary();
-        filePickerRef.current?.click();
-      }}
+      onAdd={attachDocuments}
     />
   );
 
