@@ -91,6 +91,8 @@ backend/diagnostic_*.py
 test_*.py
 backend/test_*.py
 backend/evaluation/test_*.py
+# Real unit tests live here and must be committed.
+!backend/tests/test_*.py
 
 # RAGAS evaluation temporary files
 backend/evaluation/test_groq_response.py

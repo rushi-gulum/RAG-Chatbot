@@ -36,7 +36,13 @@ except ImportError:
 _TEXT_TRANSLATIONS = str.maketrans({
     '‘': "'", '’': "'", '“': '"', '”': '"',
     'ﬀ': 'ff', 'ﬁ': 'fi', 'ﬂ': 'fl', 'ﬃ': 'ffi', 'ﬄ': 'ffl', 'ﬅ': 'st', 'ﬆ': 'st',
+    # Typeset minus signs and dashes: the Census tables print a 14.1 percent drop as "*–14.1"
+    # and the Fed writes "2024–27"; dropping the dash flips the sign or merges the years.
+    '−': '-', '–': '-', '‒': '-', '‐': '-', '‑': '-', '—': ' - ',
 })
+# Symbols that carry meaning in tables and figures ("± 1.4", "≥ 65", "2.3 · 10^19", "€", "°F"),
+# kept by clean_text along with ordinary punctuation.
+_KEPT_SYMBOLS = "±≤≥×·÷°€£¥¢§µ"
 
 class DocumentProcessor:
     def __init__(self, chunk_size=350, chunk_overlap=50, max_tokens_per_chunk=512):
@@ -119,6 +125,8 @@ class DocumentProcessor:
             key for key, n in edge_counts.items()
             if n > 3 and (len(edge_variants[key]) > 1 or n > 0.3 * len(pages))
         }
+        # The same running head can sit below the edge band on a cover or a different layout.
+        running_text = {line for key in running for line in edge_variants[key]}
 
         text = f"[[T:{_marker_text(title)}]]\n" if title else ""
         for page_num, lines in pages:
@@ -128,9 +136,18 @@ class DocumentProcessor:
             if page_num in figure_jobs:
                 lines = _insert_figures(lines, figure_jobs[page_num])
             out = []
-            for line_text, level, key in lines:
-                if level and key not in running:
-                    out.append(f"[[H{level}:{_marker_text(line_text)}]]")
+            first_content = True
+            for line_text, level, _ in lines:
+                if line_text and line_text not in running_text and not line_text.startswith("[Figure] "):
+                    # A figure-only page can take its section from a body-size caption.
+                    # A figure beside a real section heading stays a caption in the body.
+                    if (first_content and not level and _NUMBERED_FIGURE_TITLE.match(line_text)
+                            and not any(other_level and other_text not in running_text
+                                        for other_text, other_level, _ in lines)):
+                        level = 2
+                    first_content = False
+                    if level:
+                        out.append(f"[[H{level}:{_marker_text(line_text)}]]")
                 out.append(line_text)
             if out:
                 text += f"\n--- Page {page_num} ---\n[[P:{page_num}]]\n" + "\n".join(out)
@@ -201,7 +218,7 @@ class DocumentProcessor:
         text = text.translate(_TEXT_TRANSLATIONS)
 
         # Remove unwanted special characters but keep punctuation
-        text = re.sub(r'[^\w\s\.\,\!\?\;\:\-\(\)\[\]\{\}\"\'\/\\\@\#\$\%\^\&\*\+\=\~\`]', '', text)
+        text = re.sub(r'[^\w\s\.\,\!\?\;\:\-\(\)\[\]\{\}\"\'\/\\\@\#\$\%\^\&\*\+\=\~\`' + _KEPT_SYMBOLS + ']', '', text)
 
         # Clean up extra spaces around punctuation
         text = re.sub(r'\s+', ' ', text)
@@ -535,7 +552,10 @@ def _column_regions(page, layout=None) -> list:
         w for w in page.extract_words(extra_attrs=["size"])
         if w["top"] >= 0 and w["bottom"] <= page.height
     ]
-    boxes = _split_columns(words, (0, 0, page.width, page.height), depth=0)
+    boxes = _split_columns(
+        words, (0, 0, page.width, page.height), depth=0,
+        original_trailing_boxes=layout.original_trailing_boxes if layout is not None else None,
+    )
     if layout is not None:
         layout.boxes.extend(boxes)
     return [_region(page, box) for box in boxes]
@@ -545,7 +565,7 @@ def _column_regions(page, layout=None) -> list:
 _MAX_COLUMN_DEPTH = 2
 
 
-def _split_columns(words, box, depth) -> list:
+def _split_columns(words, box, depth, *, original_trailing_boxes=None) -> list:
     """The boxes of `box` in reading order, after cutting it at its best gutter, if it has one."""
     x0, top, x1, bottom = box
     inside = [
@@ -574,6 +594,7 @@ def _split_columns(words, box, depth) -> list:
     # full-width worksheet still counts.
     if in_columns < max(40, len(inside) * 0.15):
         return [box]
+    trailing_columns = _split_trailing_text_columns(inside, box, x, segments) if depth == 0 else []
     boxes = []
     for kind, seg_top, seg_bottom, _ in segments:
         if seg_bottom - seg_top < 1:
@@ -585,7 +606,35 @@ def _split_columns(words, box, depth) -> list:
             boxes += _split_columns(words, (x, seg_top, x1, seg_bottom), depth + 1)
         else:
             boxes.append((x0, seg_top, x1, seg_bottom))
+    if trailing_columns:
+        trailing_top = segments[-3][1]
+        if original_trailing_boxes is not None:
+            original_trailing_boxes.extend(b for b in boxes if b[1] >= trailing_top)
+        return [b for b in boxes if b[1] < trailing_top] + trailing_columns
     return boxes
+
+
+def _split_trailing_text_columns(words, box, x, segments) -> list:
+    # On Publication 501 page 12, the gutter from Table 5 cuts through the prose below it.
+    # Recheck the trailing band when that gutter finds only a short split between spanning
+    # lines. Require three columns of running text to keep worksheet rows together.
+    if [kind for kind, _, _, _ in segments[-4:]] != ["columns", "full", "columns", "full"]:
+        return []
+    _, top, _, _ = segments[-3]
+    _, split_top, split_bottom, _ = segments[-2]
+    if any(_reads_as_text(side) for side in _column_sides(words, x, split_top, split_bottom)):
+        return []
+
+    x0, _, x1, bottom = box
+    # Start at depth 1 so both cuts have to pass the existing prose check.
+    boxes = _split_columns(words, (x0, top, x1, bottom), depth=1)
+    leading, columns = boxes[:-3], boxes[-3:]
+    if (len(columns) == 3
+            and all(left == x0 and right == x1 for left, _, right, _ in leading)
+            and all(col_top == columns[0][1] and col_bottom == columns[0][3]
+                    for _, col_top, _, col_bottom in columns)):
+        return boxes
+    return []
 
 
 _MARKER = re.compile(r"\[\[(P|T|H1|H2|H3):([^\]]*)\]\]")
@@ -743,12 +792,39 @@ def _page_lines(page, layout=None) -> list:
     figures = None
     body_font = None
     entries = []
-    for region in _column_regions(page, region_layout):
+    caption = None
+    caption_is_table = False
+    lines_after_caption = 0
+    regions = _column_regions(page, region_layout)
+    # Keep heading detection on the original lines in a repaired band. Separating Publication
+    # 501 page 12's prose exposes "Qualifying Child" as a standalone line in the middle column.
+    original_boxes = region_layout.original_trailing_boxes
+    trailing_top = original_boxes[0][1] if original_boxes else float("inf")
+    original_lines = {
+        (line["top"], line["text"].strip())
+        for box in original_boxes
+        for line in _region(page, box).extract_text_lines(x_tolerance=1.5, y_tolerance=3, return_chars=False)
+    }
+    for region in regions:
         for line in region.extract_text_lines(x_tolerance=1.5, y_tolerance=3, return_chars=True):
             text = line["text"].strip()
             if not text:
                 continue
             level = _heading_level(line, body)
+            if level and line["top"] >= trailing_top and (line["top"], text) not in original_lines:
+                level = 0
+            if caption is not None:
+                lines_after_caption += 1
+                gap = line["top"] - caption["bottom"]
+                if lines_after_caption == 1 and _continues_caption(caption, line, text, gap):
+                    caption["text"] += " " + text
+                    caption["bottom"] = line["bottom"]
+                    lines_after_caption = 0
+                    continue
+                if caption_is_table and level == 1 and _is_table_column_header(caption, line, text, gap):
+                    level = 0
+                if not caption_is_table or lines_after_caption >= 8 or level == 1:
+                    caption = None
             figure_label = False
             if level and not _NUMBERED_CAPTION.match(text):
                 if figures is None:
@@ -771,7 +847,12 @@ def _page_lines(page, layout=None) -> list:
                 prev["text"] += " " + text
                 prev["bottom"] = line["bottom"]
                 continue
-            entries.append({"text": text, "level": level, "top": line["top"], "bottom": line["bottom"]})
+            entry = {"text": text, "level": level, "top": line["top"], "bottom": line["bottom"],
+                     "x0": line["x0"], "x1": line["x1"]}
+            entries.append(entry)
+            if (level == 2 and _NUMBERED_TABLE_TITLE.match(text)) or _NUMBERED_FIGURE_TITLE.match(text):
+                caption, lines_after_caption = entry, 0
+                caption_is_table = level == 2 and bool(_NUMBERED_TABLE_TITLE.match(text))
         entries.append(None)  # blank line between regions
 
     # Still open-ended once its lines are joined, a bold line is the start of a wrapped table
@@ -819,7 +900,7 @@ def _page_lines(page, layout=None) -> list:
                 lines.append(("", 0, None))
             continue
         level = entry["level"]
-        if level and len(entry["text"].split()) > 16:
+        if level and len(entry["text"].split()) > 16 and not _NUMBERED_TABLE_TITLE.match(entry["text"]):
             level = 0  # a block of bold table column headers, not a heading
         at_edge = entry["top"] < page.height * 0.08 or entry["bottom"] > page.height * 0.92
         key = (re.sub(r"[\W\d_]+", " ", entry["text"].lower()).strip() or "#") if at_edge else None
@@ -828,6 +909,8 @@ def _page_lines(page, layout=None) -> list:
 
 
 _TABLE_TITLE = re.compile(r"(?:Table|Worksheet|Figure|Exhibit|Chart)\s+[\dA-Z]{1,3}[.:]?\s+[A-Z]")
+_NUMBERED_TABLE_TITLE = re.compile(r"Table\s+\d+[a-z]?[.:]\s+[A-Z]")
+_NUMBERED_FIGURE_TITLE = re.compile(r"(?:Figure|Fig\.|Chart)\s+\d+(?:[a-z]|\.[A-Z])?[.:]\s+[A-Z]")
 _TABLE_SET = re.compile(r"\b(?:Schedules|Tables)$", re.IGNORECASE)
 _NUMBERED_SECTION = re.compile(r"^([1-9]\d{0,2}(?:\.\d{1,3})*)\.?\s+(?=[A-Z])")
 _TRAILING_FUNCTION_WORDS = {
@@ -843,6 +926,24 @@ def _is_open_ended(text: str) -> bool:
         return False
     last = re.sub(r"\W", "", text.split()[-1]).lower()
     return text.endswith(":") or last in _TRAILING_FUNCTION_WORDS
+
+
+def _continues_caption(title, line, text, gap) -> bool:
+    # A wrapped clause or units line can use a different heading level from the caption.
+    return (0 <= gap <= 5
+            and (text[0].islower() or (text.startswith("(") and text.endswith(")")))
+            and (abs(title["x0"] - line["x0"]) <= 8
+                 or abs(title["x0"] + title["x1"] - line["x0"] - line["x1"]) <= 10))
+
+
+def _is_table_column_header(title, line, text, gap) -> bool:
+    # A row like "Variable   2024   2025" has column-sized gaps even in display type.
+    height = line["bottom"] - line["top"]
+    if not (0 <= gap <= 4 * height and line["x0"] < title["x1"] and line["x1"] > title["x0"]):
+        return False
+    chars = line["chars"]
+    return (sum(bool(_NUMERIC_TOKEN.fullmatch(word)) for word in text.split()) >= 2
+            and any(right["x0"] - left["x1"] >= height for left, right in zip(chars, chars[1:])))
 
 
 def _bold_share(line) -> float:
@@ -922,11 +1023,14 @@ def _heading_level(line, body_size: float) -> int:
 
 def _marker_text(text: str) -> str:
     """Heading text safe inside a [[H:...]] marker (no brackets, no sentence breaks)."""
+    caption = _NUMBERED_TABLE_TITLE.match(text) or _NUMBERED_FIGURE_TITLE.match(text)
+    if caption:
+        text = text.replace("’", "'").replace("–", "-")
     text = re.sub(r"[\[\]]", "", text)
     section = _NUMBERED_SECTION.match(text)
     start = section.end() if section else 0
     text = text[:start] + re.sub(r"[.!?]+\s+", " ", text[start:]).rstrip(" .")
-    return text[:120]
+    return text[:240 if caption else 120]
 
 
 def _gutter_crossings(line_words, x) -> int:
@@ -1078,6 +1182,7 @@ _Box = tuple[float, float, float, float]
 class _PageLayout:
     boxes: list[_Box] = field(default_factory=list)
     positions: list[list[tuple[float, int]]] = field(default_factory=list)
+    original_trailing_boxes: list[_Box] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

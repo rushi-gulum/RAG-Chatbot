@@ -1,0 +1,95 @@
+{
+  "documents": {"census": "census_p60.pdf"},
+  "scenarios": [
+    {
+      "id": "c01",
+      "doc": "census",
+      "kind": "table",
+      "question": "What was the 2023 median household income for married-couple family households?",
+      "gold": ["62,300 119,400 1,576"],
+      "page": 21,
+      "note": "Table A-1, Married-couple row, 2023 Median income Estimate column ($119,400)."
+    },
+    {
+      "id": "c02",
+      "doc": "census",
+      "kind": "table",
+      "question": "What was the 2023 median household income for householders with a bachelor's degree or higher?",
+      "gold": ["51,150 126,800 1,462"],
+      "page": 21,
+      "note": "Table A-1, Educational Attainment of Householder section, Bachelor's degree or higher row, 2023 Median income Estimate column ($126,800)."
+    },
+    {
+      "id": "c03",
+      "doc": "census",
+      "kind": "table",
+      "question": "What was the 2023 median post-tax household income for households in the West region?",
+      "gold": ["29,670 76,070 1,723"],
+      "page": 51,
+      "note": "Table B-1, Region section, West row, 2023 Median post-tax income Estimate column ($76,070)."
+    },
+    {
+      "id": "c04",
+      "doc": "census",
+      "kind": "table",
+      "question": "In 2023, by what percent did accounting for taxes and credits reduce the median income of all households?",
+      "gold": ["69,240 600 *-14.1 0.23"],
+      "page": 52,
+      "note": "Table B-2, All households row, Percent difference in median income (post-tax income less money income) column (-14.1%)."
+    },
+    {
+      "id": "c05",
+      "doc": "census",
+      "kind": "text",
+      "question": "What was the money income Gini index in 2023?",
+      "gold": ["the Gini index was 0.485 in 2023"],
+      "page": 11,
+      "note": "Money Income Inequality section, first paragraph, stating the 2023 Gini index."
+    },
+    {
+      "id": "c06",
+      "doc": "census",
+      "kind": "text",
+      "question": "What is post-tax income defined as in this report?",
+      "gold": ["money income net of federal and", "state taxes and credits, payroll"],
+      "page": 49,
+      "note": "Appendix B (Post-Tax Household Income), first paragraph, defining post-tax income."
+    },
+    {
+      "id": "c07",
+      "doc": "census",
+      "kind": "text",
+      "question": "In the NEWS project's initial 2018 experimental estimates, how much higher was median household income for householders aged 65 and over compared to survey estimates?",
+      "gold": ["27.3 percent higher, and official"],
+      "page": 57,
+      "note": "Appendix C, National Experimental Well-Being Statistics (NEWS) Project section, second paragraph."
+    },
+    {
+      "id": "c08",
+      "doc": "census",
+      "kind": "paraphrase",
+      "question": "Are teachers and other school staff counted as having worked during summer break?",
+      "gold": ["vacation is counted as weeks worked if they"],
+      "page": 18,
+      "note": "Endnote 33, explaining how summer vacation is counted for school personnel."
+    },
+    {
+      "id": "c09",
+      "doc": "census",
+      "kind": "paraphrase",
+      "question": "How does the Census Bureau figure out how much people paid in taxes if the survey doesn't ask about them?",
+      "gold": ["Bureau relies on a tax calculator", "to simulate federal and state taxes"],
+      "page": 49,
+      "note": "Appendix B (Post-Tax Household Income), second paragraph, explaining how the CPS ASEC tax model simulates taxes."
+    },
+    {
+      "id": "c10",
+      "doc": "census",
+      "kind": "paraphrase",
+      "question": "Why is the Survey of Income and Program Participation better than the CPS ASEC for tracking how a specific person's income changes over time?",
+      "gold": ["data for the same respondents"],
+      "page": 58,
+      "note": "Appendix C, Survey of Income and Program Participation (SIPP) section, comparing longitudinal tracking in SIPP to CPS ASEC."
+    }
+  ]
+}

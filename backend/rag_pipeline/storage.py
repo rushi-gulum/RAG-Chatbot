@@ -792,46 +792,62 @@ class VectorStore:
         $2,200"). Both rankings are merged with reciprocal rank fusion. A cross-encoder then
         reorders the best RERANK_CANDIDATES of them (RERANK=false turns this off).
         """
+        from rag_pipeline.llm_reranker import llm_rerank, llm_rerank_candidates, llm_rerank_enabled
+        from rag_pipeline.query_expansion import expand_query
+
         reranker = self._reranker() if (rerank_enabled() if rerank is None else rerank) else None
         wanted = top_k
+        use_llm_rerank = llm_rerank_enabled()
+        rerank_top_k = max(wanted, llm_rerank_candidates()) if use_llm_rerank else wanted
         if reranker:
-            top_k = max(top_k, rerank_candidates())
+            top_k = max(top_k, rerank_candidates(), rerank_top_k)
+        elif use_llm_rerank:
+            top_k = max(top_k, rerank_top_k)
         query_filter = dict(filter_criteria or {})
         query_filter["embedding_model"] = embedder.model_name
         # With reranking the pools grow with the candidates: a wider net finds passages that
         # fusion ranks low but the reranker recognises (measured on the IRS gold questions).
         pool = max(top_k * 4, 20)
 
-        vector_hits = self.search_similar_chunks(
-            query_embedding=embedder.embed_query(query),
-            top_k=pool,
-            filter_criteria=query_filter,
-            document_ids=document_ids,
-        )
-
-        terms = keyword_terms(query)
-        keyword_hits: List[Dict[str, Any]] = []
-        if terms:
-            try:
-                keyword_hits = self._keyword_candidates(terms, query_filter, document_ids, limit=2000)
-            except Exception as e:
-                # Keyword search is an addition; vector results still answer the question.
-                logger.warning(f"Keyword search failed, using vector search only: {e}")
-
-        candidates: Dict[str, Dict[str, Any]] = {hit["chunk_id"]: hit for hit in keyword_hits}
-        candidates.update({hit["chunk_id"]: hit for hit in vector_hits})
-        keyword_scores = bm25_scores(terms, {cid: hit["text"] for cid, hit in candidates.items()})
-
+        candidates: Dict[str, Dict[str, Any]] = {}
         fused: Dict[str, float] = {}
-        for rank, hit in enumerate(vector_hits):
-            fused[hit["chunk_id"]] = fused.get(hit["chunk_id"], 0.0) + 1.0 / (60 + rank)
-        keyword_ranked = sorted(
-            (cid for cid, score in keyword_scores.items() if score > 0),
-            key=lambda cid: keyword_scores[cid],
-            reverse=True,
-        )
-        for rank, cid in enumerate(keyword_ranked[:pool]):
-            fused[cid] = fused.get(cid, 0.0) + 1.0 / (60 + rank)
+
+        def _search_and_fuse(text_query: str) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, float]]:
+            v_hits = self.search_similar_chunks(
+                query_embedding=embedder.embed_query(text_query),
+                top_k=pool,
+                filter_criteria=query_filter,
+                document_ids=document_ids,
+            )
+            q_terms = keyword_terms(text_query)
+            k_hits: List[Dict[str, Any]] = []
+            if q_terms:
+                try:
+                    k_hits = self._keyword_candidates(q_terms, query_filter, document_ids, limit=2000)
+                except Exception as e:
+                    # Keyword search is an addition; vector results still answer the question.
+                    logger.warning(f"Keyword search failed, using vector search only: {e}")
+
+            local_candidates: Dict[str, Dict[str, Any]] = {hit["chunk_id"]: hit for hit in k_hits}
+            local_candidates.update({hit["chunk_id"]: hit for hit in v_hits})
+            candidates.update(local_candidates)
+            k_scores = bm25_scores(q_terms, {cid: hit["text"] for cid, hit in local_candidates.items()})
+
+            for rank, hit in enumerate(v_hits):
+                fused[hit["chunk_id"]] = fused.get(hit["chunk_id"], 0.0) + 1.0 / (60 + rank)
+            k_ranked = sorted(
+                (cid for cid, score in k_scores.items() if score > 0),
+                key=lambda cid: k_scores[cid],
+                reverse=True,
+            )
+            for rank, cid in enumerate(k_ranked[:pool]):
+                fused[cid] = fused.get(cid, 0.0) + 1.0 / (60 + rank)
+            return v_hits, k_hits, k_scores
+
+        vector_hits, keyword_hits, keyword_scores = _search_and_fuse(query)
+        expansion = expand_query(query)
+        if expansion:
+            _search_and_fuse(expansion)
 
         ranked = sorted(fused, key=fused.get, reverse=True)
         chosen = ranked[:top_k]
@@ -862,11 +878,14 @@ class VectorStore:
         logger.info(f"Hybrid search: {len(vector_hits)} vector, {len(keyword_hits)} keyword candidates")
         if reranker and len(results) > 1:
             try:
-                return reranker.rerank(query, results, wanted)
+                hits = reranker.rerank(query, results, rerank_top_k)
             except Exception as e:
                 # Reranking only reorders; the fused order still answers the question.
                 logger.warning(f"Reranking failed, using the fused order: {e}")
-        return results[:wanted]
+                hits = results[:rerank_top_k]
+        else:
+            hits = results[:rerank_top_k]
+        return llm_rerank(query, hits, wanted) if use_llm_rerank else hits[:wanted]
 
     # Fused candidates guaranteed to each document in scope when reranking. On the IRS gold
     # questions, Form W-4's answer to r04 is its 6th-8th best fused passage; 3 or 5 missed it.
