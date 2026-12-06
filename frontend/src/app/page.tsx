@@ -24,13 +24,13 @@ import { Section } from "@astryxdesign/core/Section";
 import { Citation, type CitationSource } from "@astryxdesign/core/Citation";
 import { Token } from "@astryxdesign/core/Token";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
+import { CodeBlock } from "@astryxdesign/core/CodeBlock";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { MoreMenu } from "@astryxdesign/core/MoreMenu";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Toolbar } from "@astryxdesign/core/Toolbar";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -74,12 +74,14 @@ import {
   SunIcon,
   TrashIcon,
   XMarkIcon,
+  MagnifyingGlassIcon,
 } from "@heroicons/react/24/outline";
 
 import { firebaseAuth } from "@/lib/firebase";
 import { useColorMode } from "./providers";
 import Image from "next/image";
 import { VisionWrapperCredit } from "@/components/brand/VisionWrapperCredit";
+import { AnswerChart, parseChart } from "./AnswerChart";
 import { DocumentViewer, type PassageLocation, type PassageTarget } from "@/components/DocumentViewer";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
@@ -251,6 +253,36 @@ const WORKSPACE_CSS = `
   box-shadow: none;
 }
 .vw-passage-card { white-space: pre-wrap; }
+/* Tables in answers (written by the model, and the table view of a chart): a size smaller than
+   the prose, tighter cells, and columns that wrap to fit the bubble instead of forcing a scroll. */
+.astryx-chat-message-bubble .astryx-table-header-cell,
+.astryx-chat-message-bubble .astryx-table-cell {
+  font-size: var(--font-size-sm);
+  padding-block: var(--spacing-1);
+  padding-inline: var(--spacing-2);
+}
+.astryx-chat-message-bubble .astryx-table-header-cell { --x-minWidth: 8ch !important; }
+/* An answer holding a table or chart takes the column's full width, so neither is squeezed. */
+.astryx-chat-message-bubble:has(.astryx-table-scroll-wrapper, .vw-answer-chart) { width: 100%; max-width: 100%; }
+/* When something in an answer is still wider than the bubble, a hairline scrollbar with no arrows. */
+@supports selector(::-webkit-scrollbar) {
+  .astryx-chat-message-bubble ::-webkit-scrollbar { width: 2px; height: 2px; }
+  .astryx-chat-message-bubble ::-webkit-scrollbar-button { display: none; }
+  .astryx-chat-message-bubble ::-webkit-scrollbar-track { background: transparent; }
+  .astryx-chat-message-bubble ::-webkit-scrollbar-thumb { background: var(--color-border-control); border-radius: 1px; }
+  .astryx-chat-message-bubble :hover::-webkit-scrollbar-thumb { background: var(--color-text-secondary); }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .astryx-chat-message-bubble * { scrollbar-width: thin; scrollbar-color: var(--color-border-control) transparent; }
+}
+/* Sidebar rows: their buttons appear on hover, on keyboard focus and while their menu is open,
+   so labels get the full width the rest of the time. Touch screens have no hover: always shown. */
+.astryx-side-nav-item .vw-row-actions { display: none; }
+.astryx-side-nav-item:hover .vw-row-actions,
+.astryx-side-nav-item:focus-within .vw-row-actions,
+.astryx-side-nav-item[data-menu-open] .vw-row-actions,
+.vw-row-actions:has([aria-expanded="true"]) { display: flex; }
+@media (hover: none) { .astryx-side-nav-item .vw-row-actions { display: flex; } }
 @media (pointer: coarse) { .vw-drop-hint { display: none; } }
 /* Cited passage viewer: PDF pages on a muted desk, the passage marked in the accent. */
 /* Pages run the full width of the panel; a thin muted gap separates them. It still scrolls,
@@ -386,7 +418,19 @@ const HYPHEN_PREFIXES = new Set([
  * ordinary hyphen. "**Label** – text" becomes "**Label**: text", number ranges get a hyphen,
  * and any other em or en dash becomes a comma.
  */
+// Runs a prose clean-up on the text outside fenced blocks, so chart JSON and code stay intact.
+function outsideFences(content: string, tidy: (prose: string) => string) {
+  return content
+    .split(/(```[\s\S]*?(?:```|$))/g)
+    .map((part, index) => (index % 2 ? part : tidy(part)))
+    .join("");
+}
+
 function tidyAnswer(content: string) {
+  return outsideFences(content, tidyProse);
+}
+
+function tidyProse(content: string) {
   return content
     .replace(/([\p{L}]+)[‐‑](?=([\p{L}]+))/gu, (_, left: string, right: string) =>
       left.length >= 3 && right.length >= 3 && !HYPHEN_PREFIXES.has(left.toLowerCase())
@@ -402,9 +446,9 @@ function tidyAnswer(content: string) {
 
 // Markdown turns `[n]` markers into citation chips; split grouped `[1, 2]` into `[1][2]`.
 function splitCitationGroups(content: string) {
-  return content.replace(/\[\s*(\d+(?:\s*[,，]\s*\d+)*)\s*\]/g, (_, group: string) =>
+  return outsideFences(content, (prose) => prose.replace(/\[\s*(\d+(?:\s*[,，]\s*\d+)*)\s*\]/g, (_, group: string) =>
     group.split(/[,，]/).map((n) => `[${n.trim()}]`).join(""),
-  );
+  ));
 }
 
 function citationSources(sources?: Source[] | null) {
@@ -484,6 +528,7 @@ function CopyAnswerButton({ content }: { content: string }) {
 // Plain-text preview of an answer for the rail's hover card.
 function answerPreview(content: string) {
   return tidyAnswer(content)
+    .replace(/```[\s\S]*?(?:```|$)/g, "")
     .replace(/\[\d+(?:\s*[,，]\s*\d+)*\]/g, "")
     .replace(/[*_`#>|]+/g, "")
     .replace(/^\s*(?:[-•]|\d+\.)\s+/gm, "")
@@ -693,7 +738,26 @@ function CitedSource({ source, number, variant }: { source: CitationSource; numb
   );
 }
 
-const markdownComponents = { citation: CitedSource };
+/** Fenced blocks in answers: ```chart JSON becomes a chart; anything else stays a code block. */
+function AnswerCode({ code, language }: { code: string; language?: string }) {
+  if (language !== "chart") return <CodeBlock code={code} language={language || "plaintext"} />;
+  const spec = parseChart(code);
+  if (!spec) {
+    // Still streaming in: the JSON is not complete yet.
+    if (!code.trim().endsWith("}")) {
+      return (
+        <HStack gap={2} vAlign="center">
+          <Spinner size="sm" />
+          <Text type="supporting" color="secondary">Drawing chart…</Text>
+        </HStack>
+      );
+    }
+    return null;
+  }
+  return <AnswerChart spec={spec} />;
+}
+
+const markdownComponents = { citation: CitedSource, code: AnswerCode };
 
 function AssistantMessage({
   message, onOpenPassage,
@@ -816,7 +880,6 @@ function LibraryRow({
   onOpen: () => void;
   onDelete: () => void;
 }) {
-  const checkboxRef = useRef<HTMLInputElement>(null);
   const { name, kind } = splitFilename(document.filename);
   return (
     <ListItem
@@ -824,13 +887,14 @@ function LibraryRow({
       isSelected={isPicking && isSelected}
       label={name}
       description={documentMeta(document, kind)}
-      // Choosing documents: the row ticks its box. Otherwise the row opens the document.
-      interactiveRef={isPicking ? checkboxRef : undefined}
-      onClick={isPicking ? undefined : onOpen}
+      // The box limits answers to this document; the rest of the row opens it.
+      onClick={onOpen}
       startContent={
         <HStack gap={3} vAlign="center">
           {isPicking && (
-            <CheckboxInput ref={checkboxRef} label={`Use ${document.filename} in answers`} isLabelHidden value={isSelected} onChange={onToggle} />
+            <HStack onClick={(event: React.MouseEvent<HTMLElement>) => event.stopPropagation()}>
+              <CheckboxInput label={`Use only chosen documents in answers: ${document.filename}`} isLabelHidden value={isSelected} onChange={onToggle} />
+            </HStack>
           )}
           <VStack hAlign="center" vAlign="center" className="vw-file-tile" data-kind={kind.toLowerCase()} aria-hidden>
             <Text type="inherit" color="inherit">{kind}</Text>
@@ -855,9 +919,9 @@ function LibraryRow({
 function LibraryBody({
   documents, selected, filter, onFilterChange, onToggle, onClearSelection, onDelete, onOpen, onBrowse, onBrowseFolder, onUpload, uploadStep, uploadProgress, uploadBatch,
 }: LibraryProps) {
-  const [isPickingRequested, setIsPickingRequested] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const isPicking = isPickingRequested || selected.length > 0;
+  // With two or more documents, every row has a box: none ticked means answers search them all.
+  const isPicking = documents.length > 1;
   const isUploading = uploadStep != null && uploadStep !== "done";
   const isFiltering = documents.length >= FILTER_FROM;
   const visible = isFiltering
@@ -936,36 +1000,6 @@ function LibraryBody({
           </VStack>
         ) : (
           <>
-            {documents.length > 1 && (
-              <VStack gap={2}>
-                <Text type="label" weight="semibold">Answers use</Text>
-                <SegmentedControl
-                  label="Documents answers use"
-                  size="sm"
-                  layout="fill"
-                  value={isPicking ? "pick" : "all"}
-                  onChange={(value) => {
-                    if (value === "all") {
-                      setIsPickingRequested(false);
-                      onClearSelection();
-                    } else {
-                      setIsPickingRequested(true);
-                    }
-                  }}
-                >
-                  <SegmentedControlItem value="all" label="All documents" />
-                  <SegmentedControlItem value="pick" label="Chosen documents" />
-                </SegmentedControl>
-                <Text type="supporting" color="secondary" justify="center">
-                  {!isPicking
-                    ? `Every answer searches all ${documents.length} documents.`
-                    : selected.length
-                      ? `Answers search ${selected.length} of ${documents.length} documents.`
-                      : "Tick the documents answers should search."}
-                </Text>
-              </VStack>
-            )}
-
             <VStack gap={2}>
               <HStack gap={2} vAlign="center" hAlign="between">
                 <Text type="label" weight="semibold">Documents</Text>
@@ -1008,6 +1042,18 @@ function LibraryBody({
               {!visible.length && (
                 <Text type="supporting" color="secondary">No documents match “{filter}”.</Text>
               )}
+              {isPicking && (
+                <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+                  <Text type="supporting" color="secondary">
+                    {selected.length
+                      ? `Answers search ${selected.length} of ${documents.length} documents.`
+                      : `Answers search all ${documents.length} documents. Tick some to limit them.`}
+                  </Text>
+                  {selected.length > 0 && (
+                    <Button label="Use all" variant="ghost" size="sm" onClick={onClearSelection} />
+                  )}
+                </HStack>
+              )}
             </VStack>
           </>
         )}
@@ -1043,7 +1089,7 @@ function StartScreen({
 }: { documents: DocumentItem[]; projectName?: string; onAsk: (question: string) => void; onAdd: () => void }) {
   if (!documents.length) {
     return (
-      <VStack gap={5} hAlign="center" paddingInline={4} paddingBlock={8} width="100%" maxWidth={480}>
+      <VStack gap={5} hAlign="center" paddingInline={4} paddingBlockStart={0} paddingBlockEnd={10} width="100%" maxWidth={480}>
         <VStack gap={2} hAlign="center">
           <Heading level={2} type="display-3" justify="center">Start with a document</Heading>
           <Text color="secondary" justify="center" textWrap="balance">
@@ -1057,7 +1103,7 @@ function StartScreen({
 
   const questions = starterQuestions(documents);
   return (
-    <VStack gap={6} paddingInline={4} paddingBlock={8} width="100%" maxWidth={520}>
+    <VStack gap={6} paddingInline={4} paddingBlockStart={0} paddingBlockEnd={10} width="100%" maxWidth={520}>
       <VStack gap={2} hAlign="center">
         <Heading level={2} type="display-3" justify="center">Ask your library</Heading>
         <Text color="secondary" justify="center" textWrap="balance">
@@ -1442,6 +1488,35 @@ export default function Home() {
     }
   };
 
+  // A conversation saved into its project's library as a text document: each question with its
+  // answer, citation markers and chart blocks removed, and the documents the answer drew on.
+  // Later answers can then search it like any other document.
+  const saveSessionToLibrary = async (session: ChatSession) => {
+    try {
+      const data = await apiRequest(`/chat/sessions/${session.session_id}/export`, {}, user);
+      const lines: string[] = [data.title, `Saved from a conversation on ${new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}.`, ""];
+      for (const msg of data.messages || []) {
+        if (msg.type === "user") {
+          lines.push(`Question: ${msg.content.trim()}`, "");
+          continue;
+        }
+        const answer = tidyAnswer(msg.content || "")
+          .replace(/```[\s\S]*?(?:```|$)/g, "")
+          .replace(/\s*\[\d+(?:\s*[,，]\s*\d+)*\]/g, "")
+          .trim();
+        lines.push(`Answer: ${answer}`);
+        const files = [...new Set(((msg.sources || []) as Source[]).map((src) => src.filename).filter(Boolean))];
+        if (files.length) lines.push(`Sources: ${files.join(", ")}`);
+        lines.push("");
+      }
+      const name = `${(data.title || "Conversation").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)} (chat).txt`;
+      const file = new File([lines.join("\n")], name, { type: "text/plain" });
+      await uploadDocuments([file], { projectId: session.project_id ?? undefined });
+    } catch (error) {
+      notifyError(error, "Could not save the conversation to the library.");
+    }
+  };
+
   // Uploads go one at a time: each file is parsed and embedded on the server before the next.
   // One bar covers the whole batch, moving through each file's stages in turn.
   const uploadDocuments = async (picked: File[], options: { projectId?: string; limit?: number } = {}) => {
@@ -1550,7 +1625,8 @@ export default function Home() {
       setMessages((current) => [...current, { id: assistantMessageId, type: "assistant", content: "", timestamp: new Date().toISOString(), isStreaming: true }]);
       hasPlaceholder = true;
       const data = await askLibrary(
-        { query: trimmedQuery, top_k: 5, document_ids: selectedDocuments.length ? selectedDocuments : null, project_id: activeProjectId },
+        // session_id lets the server read earlier turns, so a follow-up ("and for other dependents?") is understood.
+        { query: trimmedQuery, top_k: 5, document_ids: selectedDocuments.length ? selectedDocuments : null, project_id: activeProjectId, session_id: sessionId },
         user,
         (text) => setMessages((current) => current.map((message) =>
           message.id === assistantMessageId ? { ...message, content: cleanAssistantResponse(text) } : message,
@@ -1722,6 +1798,24 @@ export default function Home() {
 
   const navCollapse = { isCollapsed: isNavCollapsed, onCollapsedChange: setIsNavCollapsed, hasButton: false };
 
+  // Right-clicking a sidebar row opens its options menu, in place of the browser's menu.
+  useEffect(() => {
+    const openRowMenu = (event: MouseEvent) => {
+      const row = event.target instanceof Element ? event.target.closest(".astryx-side-nav-item") : null;
+      const trigger = row?.querySelector<HTMLButtonElement>('.vw-row-actions [aria-haspopup="menu"]');
+      if (!row || !trigger) return;
+      event.preventDefault();
+      // Show the row's buttons first, so the menu opens beside its trigger.
+      row.setAttribute("data-menu-open", "");
+      requestAnimationFrame(() => {
+        trigger.click();
+        requestAnimationFrame(() => row.removeAttribute("data-menu-open"));
+      });
+    };
+    document.addEventListener("contextmenu", openRowMenu);
+    return () => document.removeEventListener("contextmenu", openRowMenu);
+  }, []);
+
   // One conversation row, used under its project and in the recent list.
   const renderSessionItem = (session: ChatSession) => {
     const moveTargets = [...openProjects, ...(homeProject ? [homeProject] : [])].filter((project) => project.project_id !== session.project_id);
@@ -1733,6 +1827,7 @@ export default function Home() {
         isSelected={session.session_id === activeSessionId}
         onClick={() => void openConversation(session)}
         actions={
+          <HStack className="vw-row-actions">
           <MoreMenu
             label={`Options for ${session.title}`}
             size="sm"
@@ -1749,12 +1844,14 @@ export default function Home() {
                     })),
                   }]
                 : []),
+              { label: "Save to library", icon: DocumentPlusIcon, onClick: () => void saveSessionToLibrary(session) },
               { label: "Export as text", icon: ArrowDownTrayIcon, onClick: () => void exportSession(session) },
               { label: "Archive", icon: ArchiveBoxArrowDownIcon, onClick: () => void setSessionArchived(session, true) },
               { type: "divider" as const },
               { label: "Delete", icon: TrashIcon, variant: "destructive" as const, onClick: () => setSessionToDelete(session) },
             ]}
           />
+          </HStack>
         }
       />
     );
@@ -1781,6 +1878,17 @@ export default function Home() {
           <VStack gap={2} hAlign="center">
             <SideNavCollapseButton collapsible={navCollapse} label="Expand sidebar" size="sm" />
             <Button label="New conversation" isIconOnly icon={<Icon icon={PlusIcon} />} onClick={() => startNewConversation()} />
+            <Button
+              label="Search conversations"
+              variant="ghost"
+              isIconOnly
+              icon={<Icon icon={MagnifyingGlassIcon} />}
+              onClick={() => {
+                setIsNavCollapsed(false);
+                // The search box only exists once the sidebar is open.
+                window.setTimeout(() => document.querySelector<HTMLInputElement>('input[placeholder="Search…"]')?.focus(), 50);
+              }}
+            />
           </VStack>
         ) : (
         <HStack gap={2} vAlign="center">
@@ -1843,7 +1951,8 @@ export default function Home() {
         </HStack>
         )
       }>
-      {searchTerm ? (
+      {/* Collapsed, the rail keeps only its actions: a column of identical folder and chat icons says nothing. */}
+      {isNavCollapsed ? null : searchTerm ? (
         <SideNavSection title="Matching conversations">
           {filteredSessions.map((session) => renderSessionItem(session))}
           {!isNavCollapsed && !filteredSessions.length && (
@@ -1878,6 +1987,18 @@ export default function Home() {
                   }}
                   collapsible={{ isCollapsed: !isExpanded, onCollapsedChange: (isCollapsed) => toggleProjectExpanded(project.project_id, !isCollapsed) }}
                   actions={
+                    <HStack className="vw-row-actions">
+                    <Button
+                      label={`New chat in ${project.name}`}
+                      variant="ghost"
+                      size="sm"
+                      isIconOnly
+                      icon={<Icon icon={PlusIcon} size="sm" />}
+                      onClick={() => {
+                        startNewConversation(project.project_id);
+                        toggleProjectExpanded(project.project_id, true);
+                      }}
+                    />
                     <MoreMenu
                       label={`Options for ${project.name}`}
                       size="sm"
@@ -1897,6 +2018,7 @@ export default function Home() {
                         { label: "Delete", icon: TrashIcon, variant: "destructive", onClick: () => void askDeleteProject(project) },
                       ]}
                     />
+                    </HStack>
                   }>
                   {shownChats.map((session) => renderSessionItem(session))}
                   {!chats.length && (
@@ -1961,16 +2083,37 @@ export default function Home() {
         selectedDocumentItems.length > 0 ? (
           <ChatComposerDrawer count={selectedDocumentItems.length} label="Documents">
             <HStack gap={1} wrap="wrap" className="vw-composer-docs">
-              {selectedDocumentItems.map((document) => (
+              {selectedDocumentItems.length === 1 ? (
                 // Long names are cut to the composer's width; the tooltip shows the whole name.
-                <Tooltip key={document.file_id} content={document.filename} hasHoverIndication={false} delay={300}>
+                <Tooltip content={selectedDocumentItems[0].filename} hasHoverIndication={false} delay={300}>
                   <Token
-                    label={document.filename}
+                    label={selectedDocumentItems[0].filename}
                     icon={<Icon icon={DocumentTextIcon} size="sm" />}
-                    onRemove={() => toggleDocument(document.file_id)}
+                    onRemove={() => toggleDocument(selectedDocumentItems[0].file_id)}
                   />
                 </Tooltip>
-              ))}
+              ) : (
+                // Several documents: one token, so the composer stays one line tall. The tooltip
+                // names them; the library panel is where single ones are ticked or unticked.
+                <Tooltip
+                  content={
+                    <VStack gap={0.5}>
+                      {selectedDocumentItems.map((document) => (
+                        <Text key={document.file_id} type="inherit" color="inherit">{document.filename}</Text>
+                      ))}
+                    </VStack>
+                  }
+                  hasHoverIndication={false}
+                  delay={300}
+                >
+                  <Token
+                    label={`${selectedDocumentItems.length} documents`}
+                    icon={<Icon icon={DocumentTextIcon} size="sm" />}
+                    onClick={openLibrary}
+                    onRemove={() => setSelectedDocuments([])}
+                  />
+                </Tooltip>
+              )}
             </HStack>
           </ChatComposerDrawer>
         ) : undefined
@@ -2098,6 +2241,18 @@ export default function Home() {
                     </Text>
                   </VStack>
                 </StackItem>
+                {messages.length > 0 && (
+                  <StackItem>
+                    <Button
+                      label={activeProject ? `New chat in ${activeProject.name}` : "New conversation"}
+                      variant="ghost"
+                      size="sm"
+                      isIconOnly
+                      icon={<Icon icon={PencilSquareIcon} size="sm" />}
+                      onClick={() => startNewConversation(activeProjectItem?.project_id)}
+                    />
+                  </StackItem>
+                )}
                 <StackItem>
                   <Button label="Library" variant="ghost" size="sm" icon={<Icon icon={BookOpenIcon} size="sm" />} onClick={toggleLibrary} />
                 </StackItem>

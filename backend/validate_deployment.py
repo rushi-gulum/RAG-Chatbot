@@ -24,7 +24,8 @@ def check_environment_variables() -> List[Tuple[str, bool]]:
     
     results = []
     for var in required_vars:
-        is_set = bool(os.getenv(var))
+        # Several Groq keys may be given in GROQ_API_KEYS instead of one in GROQ_API_KEY.
+        is_set = bool(os.getenv(var) or (var == "GROQ_API_KEY" and os.getenv("GROQ_API_KEYS")))
         results.append((var, is_set))
     
     return results

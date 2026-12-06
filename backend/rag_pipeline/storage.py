@@ -1,4 +1,8 @@
+import re
+import math
 import os
+import threading
+import time
 import uuid
 import logging
 from datetime import datetime
@@ -9,6 +13,8 @@ from qdrant_client import QdrantClient, models
 from sqlalchemy.orm import Session
 
 from database import DocumentService, get_db
+from rag_pipeline.embeddings import embedding_dimension
+from rag_pipeline.cf_reranker import CloudflareReranker, rerank_candidates, rerank_enabled
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -32,6 +38,8 @@ class VectorStore:
             "QDRANT_COLLECTION",
             collection_name,
         )
+
+        self.vector_size = embedding_dimension()
 
         self.qdrant_url = os.getenv("QDRANT_URL")
         self.qdrant_api_key = os.getenv("QDRANT_API_KEY")
@@ -76,15 +84,24 @@ class VectorStore:
             self.client.create_collection(
                 collection_name=self.collection_name,
                 vectors_config=models.VectorParams(
-                    size=384,
+                    size=self.vector_size,
                     distance=models.Distance.COSINE,
                 ),
             )
 
             logger.info(
                 f"Created collection '{self.collection_name}' "
-                f"with 384-dimensional cosine vectors"
+                f"with {self.vector_size}-dimensional cosine vectors"
             )
+        else:
+            vectors = self.client.get_collection(self.collection_name).config.params.vectors
+            existing_size = getattr(vectors, "size", None)
+            if existing_size and existing_size != self.vector_size:
+                raise ValueError(
+                    f"Qdrant collection '{self.collection_name}' holds {existing_size}-dimensional "
+                    f"vectors but the embedding model makes {self.vector_size}. Set QDRANT_COLLECTION "
+                    "to a new collection and re-index (scripts/reindex_documents.py)."
+                )
 
         self._ensure_payload_indexes()
 
@@ -115,6 +132,24 @@ class VectorStore:
                 logger.info(f"Created payload index: {field}")
             except Exception as e:
                 logger.warning(f"Could not create index for '{field}': {e}")
+
+        # Full-text index on the passage text, for the keyword half of hybrid search.
+        if "text" not in existing:
+            try:
+                self.client.create_payload_index(
+                    collection_name=self.collection_name,
+                    field_name="text",
+                    field_schema=models.TextIndexParams(
+                        type=models.TextIndexType.TEXT,
+                        tokenizer=models.TokenizerType.WORD,
+                        lowercase=True,
+                        min_token_len=2,
+                        max_token_len=30,
+                    ),
+                )
+                logger.info("Created full-text index: text")
+            except Exception as e:
+                logger.warning(f"Could not create the full-text index: {e}")
 
     def _count(self, query_filter=None) -> int:
         """Return the number of vectors in the collection."""
@@ -372,11 +407,11 @@ class VectorStore:
                     failed_chunks += 1
                     continue
 
-                if len(embedding) != 384:
+                if len(embedding) != self.vector_size:
                     logger.error(
                         f"Invalid embedding dimension "
                         f"for {chunk_id}: "
-                        f"{len(embedding)} instead of 384"
+                        f"{len(embedding)} instead of {self.vector_size}"
                     )
                     failed_chunks += 1
                     continue
@@ -698,6 +733,164 @@ class VectorStore:
 
             raise
     
+    def _keyword_candidates(
+        self,
+        terms: List[str],
+        filter_criteria: Optional[Dict[str, Any]],
+        document_ids: Optional[Union[str, List[str]]],
+        limit: int,
+    ) -> List[Dict[str, Any]]:
+        """Passages in scope that contain at least one of the query's terms."""
+        base_filter = self._build_filter(filter_criteria, document_ids)
+        query_filter = models.Filter(
+            must=[base_filter] if base_filter else None,
+            should=[
+                models.FieldCondition(key="text", match=models.MatchText(text=term))
+                for term in terms
+            ],
+        )
+        # Scroll returns matches unranked, so collect all of them (up to the cap) and let
+        # BM25 rank them; a single page could leave out the passage that matters.
+        points: list = []
+        offset = None
+        while len(points) < limit:
+            page, offset = self.client.scroll(
+                collection_name=self.collection_name,
+                scroll_filter=query_filter,
+                limit=min(256, limit - len(points)),
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+            points.extend(page)
+            if offset is None:
+                break
+        return [
+            {
+                "chunk_id": str(point.id),
+                "text": (point.payload or {}).get("text", ""),
+                "metadata": {k: v for k, v in (point.payload or {}).items() if k != "text"},
+                "similarity_score": 0.0,
+                "distance": 1.0,
+            }
+            for point in points
+        ]
+
+    def hybrid_search(
+        self,
+        query: str,
+        embedder,
+        top_k: int = 5,
+        filter_criteria: Optional[Dict[str, Any]] = None,
+        document_ids: Optional[Union[str, List[str]]] = None,
+        rerank: Optional[bool] = None,
+    ) -> List[Dict[str, Any]]:
+        """Meaning-based search merged with keyword (BM25) search, then reranked.
+
+        Vector search alone misses passages whose wording differs from the question, such as
+        form lines and table rows ("Multiply the number of qualifying children under age 17 by
+        $2,200"). Both rankings are merged with reciprocal rank fusion. A cross-encoder then
+        reorders the best RERANK_CANDIDATES of them (RERANK=false turns this off).
+        """
+        reranker = self._reranker() if (rerank_enabled() if rerank is None else rerank) else None
+        wanted = top_k
+        if reranker:
+            top_k = max(top_k, rerank_candidates())
+        query_filter = dict(filter_criteria or {})
+        query_filter["embedding_model"] = embedder.model_name
+        # With reranking the pools grow with the candidates: a wider net finds passages that
+        # fusion ranks low but the reranker recognises (measured on the IRS gold questions).
+        pool = max(top_k * 4, 20)
+
+        vector_hits = self.search_similar_chunks(
+            query_embedding=embedder.embed_query(query),
+            top_k=pool,
+            filter_criteria=query_filter,
+            document_ids=document_ids,
+        )
+
+        terms = keyword_terms(query)
+        keyword_hits: List[Dict[str, Any]] = []
+        if terms:
+            try:
+                keyword_hits = self._keyword_candidates(terms, query_filter, document_ids, limit=2000)
+            except Exception as e:
+                # Keyword search is an addition; vector results still answer the question.
+                logger.warning(f"Keyword search failed, using vector search only: {e}")
+
+        candidates: Dict[str, Dict[str, Any]] = {hit["chunk_id"]: hit for hit in keyword_hits}
+        candidates.update({hit["chunk_id"]: hit for hit in vector_hits})
+        keyword_scores = bm25_scores(terms, {cid: hit["text"] for cid, hit in candidates.items()})
+
+        fused: Dict[str, float] = {}
+        for rank, hit in enumerate(vector_hits):
+            fused[hit["chunk_id"]] = fused.get(hit["chunk_id"], 0.0) + 1.0 / (60 + rank)
+        keyword_ranked = sorted(
+            (cid for cid, score in keyword_scores.items() if score > 0),
+            key=lambda cid: keyword_scores[cid],
+            reverse=True,
+        )
+        for rank, cid in enumerate(keyword_ranked[:pool]):
+            fused[cid] = fused.get(cid, 0.0) + 1.0 / (60 + rank)
+
+        ranked = sorted(fused, key=fused.get, reverse=True)
+        chosen = ranked[:top_k]
+        if reranker:
+            # A short document is outnumbered: the 15 chunks of a form searched together with
+            # 300 chunks of publications can miss the candidates entirely, although the reranker
+            # puts its passage first once it sees it. So each document also sends its own best few
+            # (at most top_k extra in all, so a project with many documents stays fast).
+            per_document: Dict[Any, int] = {}
+            for cid in chosen:
+                document = candidates[cid].get("metadata", {}).get("document_id")
+                per_document[document] = per_document.get(document, 0) + 1
+            limit = 2 * top_k
+            for cid in ranked[top_k:]:
+                if len(chosen) >= limit:
+                    break
+                document = candidates[cid].get("metadata", {}).get("document_id")
+                if per_document.get(document, 0) < self.PER_DOCUMENT_CANDIDATES:
+                    chosen.append(cid)
+                    per_document[document] = per_document.get(document, 0) + 1
+
+        results = []
+        for cid in chosen:
+            hit = dict(candidates[cid])
+            hit["keyword_score"] = round(keyword_scores.get(cid, 0.0), 4)
+            hit["fusion_score"] = round(fused[cid], 6)
+            results.append(hit)
+        logger.info(f"Hybrid search: {len(vector_hits)} vector, {len(keyword_hits)} keyword candidates")
+        if reranker and len(results) > 1:
+            try:
+                return reranker.rerank(query, results, wanted)
+            except Exception as e:
+                # Reranking only reorders; the fused order still answers the question.
+                logger.warning(f"Reranking failed, using the fused order: {e}")
+        return results[:wanted]
+
+    # Fused candidates guaranteed to each document in scope when reranking. On the IRS gold
+    # questions, Form W-4's answer to r04 is its 6th-8th best fused passage; 3 or 5 missed it.
+    PER_DOCUMENT_CANDIDATES = 8
+
+    _reranker_instance = None
+    _reranker_failed_at = float("-inf")
+    _reranker_lock = threading.Lock()
+    RERANKER_RETRY_SECONDS = 300
+
+    def _reranker(self):
+        """The shared reranker, or None while it can't be set up (retried every 5 minutes)."""
+        cls = VectorStore
+        if cls._reranker_instance is not None:
+            return cls._reranker_instance
+        with cls._reranker_lock:
+            if cls._reranker_instance is None and time.monotonic() - cls._reranker_failed_at >= cls.RERANKER_RETRY_SECONDS:
+                try:
+                    cls._reranker_instance = CloudflareReranker()
+                except Exception as e:
+                    logger.warning(f"Reranking unavailable: {e}")
+                    cls._reranker_failed_at = time.monotonic()
+        return cls._reranker_instance
+
     def search_by_query_with_reranking(
         self,
         query: str,
@@ -1060,3 +1253,61 @@ class VectorStore:
                 "status": "error",
                 "message": f"Clear failed: {e}",
             }
+
+
+# ── Keyword scoring for hybrid search ───────────────────────────────────────
+
+_STOPWORDS = set(
+    "a an and are as at be by can could do does did for from has have how i if in into is it its "
+    "me my of on or our should so than that the their them then there these they this to too us "
+    "was we were what when where which who whom why will with would you your yours about any also "
+    "just much many more most some such only own same other all each per please tell give".split()
+)
+
+
+def keyword_terms(query: str) -> List[str]:
+    """Search terms from a question: lowercased words and numbers, minus filler words.
+
+    Keeps tokens like "w-4", "15-t", "2,200" and "1(a)" whole, since forms and tables use them.
+    """
+    tokens = re.findall(r"[a-z0-9][a-z0-9$,.()\-]*[a-z0-9)]|[a-z0-9]", query.lower())
+    terms = []
+    for token in tokens:
+        token = token.strip(".,")
+        if len(token) < 2 or token in _STOPWORDS:
+            continue
+        if token not in terms:
+            terms.append(token)
+    return terms[:12]
+
+
+def _tokens(text: str) -> List[str]:
+    return [t.strip(".,") for t in re.findall(r"[a-z0-9][a-z0-9$,.()\-]*[a-z0-9)]|[a-z0-9]", text.lower())]
+
+
+def _term_count(term: str, tokens: List[str]) -> int:
+    # A word also matches its longer forms ("child" in "children"), which matters without stemming.
+    if len(term) >= 4 and term.isalpha():
+        return sum(1 for token in tokens if token.startswith(term))
+    return sum(1 for token in tokens if token == term)
+
+
+def bm25_scores(terms: List[str], texts: Dict[str, str], k1: float = 1.5, b: float = 0.75) -> Dict[str, float]:
+    """BM25 over the candidate passages (document frequencies come from the candidates)."""
+    if not terms or not texts:
+        return {cid: 0.0 for cid in texts}
+    tokenized = {cid: _tokens(text) for cid, text in texts.items()}
+    average_length = sum(len(t) for t in tokenized.values()) / max(len(tokenized), 1) or 1.0
+    count = len(tokenized)
+    frequency = {term: sum(1 for t in tokenized.values() if _term_count(term, t)) for term in terms}
+    scores = {}
+    for cid, tokens in tokenized.items():
+        score = 0.0
+        for term in terms:
+            tf = _term_count(term, tokens)
+            if not tf:
+                continue
+            idf = math.log(1 + (count - frequency[term] + 0.5) / (frequency[term] + 0.5))
+            score += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(tokens) / average_length))
+        scores[cid] = score
+    return scores

@@ -355,6 +355,7 @@ cp .env.production.example .env
 # Configure environment variables (edit .env)
 # Required:
 # - GROQ_API_KEY (get from https://console.groq.com)
+#   Optional: GROQ_API_KEYS=key2,key3 to spread requests over several keys
 # - CLOUDFLARE_ACCOUNT_ID (Cloudflare Workers AI)
 # - CLOUDFLARE_API_TOKEN (Cloudflare Workers AI)
 # - QDRANT_URL (Qdrant Cloud cluster URL)
@@ -422,6 +423,7 @@ GOOGLE_APPLICATION_CREDENTIALS_JSON={"type":"service_account",...}
 
 # === LLM (Groq) ===
 GROQ_API_KEY=gsk_...
+GROQ_API_KEYS=            # optional extra keys, comma separated, used in rotation
 GROQ_MODEL=openai/gpt-oss-20b
 
 # === Embeddings (Cloudflare Workers AI) ===
@@ -518,6 +520,11 @@ NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=G-ABC123
    ```bash
    GROQ_API_KEY=gsk_...
    ```
+5. Optional, for testing on free keys: list more keys in `GROQ_API_KEYS`, comma separated.
+   Every Groq call in the app takes turns across all keys; a key that hits a rate limit
+   rests until Groq says it is free while the others carry on. If every key is limited for
+   more than `LLM_MAX_RATE_WAIT` seconds (default 20), the user is told when to try again
+   instead of waiting. With one paid key, set only `GROQ_API_KEY`.
 
 **Available Models:**
 - `openai/gpt-oss-20b` (recommended, fast)

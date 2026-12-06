@@ -40,6 +40,7 @@ class SearchQuery(BaseModel):
     document_id: Optional[str] = None  # Keep for backward compatibility
     document_ids: Optional[List[str]] = None  # New field for multiple document search
     project_id: Optional[str] = None  # Search only this project's documents
+    session_id: Optional[str] = None
 
 class SearchResult(BaseModel):
     chunk_id: str
@@ -183,7 +184,9 @@ def _search(query: SearchQuery, user_id: str, db: Session) -> List[Dict[str, Any
     document_filter = _document_scope(query, user_id, db)
     if document_filter == []:
         return []
-    return vector_store.search_by_query(
+    # Hybrid (keyword + meaning) search finds form lines and table rows that vector search misses.
+    search = vector_store.hybrid_search if os.getenv("HYBRID_SEARCH", "true").lower() != "false" else vector_store.search_by_query
+    return search(
         query=query.query,
         embedder=embedder,
         top_k=query.top_k,
@@ -355,6 +358,34 @@ def search_documents(
             detail=f"Search failed: {str(e)}"
         )
 
+def _rewrite_search_query(query: SearchQuery, user_id: str, db: Session) -> SearchQuery:
+    if not query.session_id:
+        return query
+
+    from database import ChatService
+    from rag_pipeline.query_rewriter import rewrite_query
+
+    if not ChatService.get_chat_session(db, query.session_id, user_id):
+        return query
+
+    messages = ChatService.get_chat_history(db, query.session_id)
+    # The chat client saves the current question before requesting an answer.
+    if messages and messages[-1].message_type == "user" and messages[-1].content == query.query:
+        messages = messages[:-1]
+
+    history = [
+        {"role": message.message_type, "content": message.content}
+        for message in messages
+        if message.message_type in ("user", "assistant")
+    ][-6:]
+    for message in history:
+        if message["role"] == "assistant":
+            message["content"] = message["content"][:600]
+
+    standalone = rewrite_query(query.query, history)
+    return query.model_copy(update={"query": standalone})
+
+
 @router.post("/search-llm", response_model=LLMResponse)
 @rate_limit("15/minute")
 def search_documents_with_llm(
@@ -375,6 +406,7 @@ def search_documents_with_llm(
     
     try:
         document_filter = _document_scope(query, current_user["uid"], db)
+        query = _rewrite_search_query(query, current_user["uid"], db)
         results = _search(query, current_user["uid"], db)
         
         # If still no results and specific documents were selected, provide helpful message
@@ -402,7 +434,7 @@ def search_documents_with_llm(
             model_used=llm_response["model_used"],
             timestamp=llm_response["timestamp"],
             token_usage=llm_response["token_usage"],
-            query=llm_response.get("query", query.query)  # Fallback to original query
+            query=query.query
         )
         
     except HTTPException:
@@ -428,6 +460,7 @@ def stream_search_documents_with_llm(
         raise HTTPException(status_code=503, detail="RAG+LLM search is not available")
 
     try:
+        query = _rewrite_search_query(query, current_user["uid"], db)
         results = _search(query, current_user["uid"], db)
     except HTTPException:
         raise

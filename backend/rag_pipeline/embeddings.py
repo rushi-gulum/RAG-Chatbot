@@ -6,36 +6,57 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 import numpy as np
-import requests
+
+from rag_pipeline import cf_accounts
 
 logger = logging.getLogger(__name__)
-DEFAULT_MODEL = "@cf/baai/bge-small-en-v1.5"
+DEFAULT_MODEL = "@cf/baai/bge-m3"
+
+# Output size of the Cloudflare embedding models this app can use. bge-small reads only the
+# first 512 tokens of a passage; bge-m3 and qwen3-embedding read whole chunks.
+MODEL_DIMENSIONS = {
+    "@cf/baai/bge-small-en-v1.5": 384,
+    "@cf/baai/bge-base-en-v1.5": 768,
+    "@cf/baai/bge-large-en-v1.5": 1024,
+    "@cf/baai/bge-m3": 1024,
+    "@cf/qwen/qwen3-embedding-0.6b": 1024,
+    "@cf/google/embeddinggemma-300m": 768,
+}
+
+
+def embedding_model_name() -> str:
+    return os.getenv("EMBEDDING_MODEL", DEFAULT_MODEL)
+
+
+def embedding_dimension(model_name: Optional[str] = None) -> int:
+    """The vector size for a model; EMBEDDING_DIM covers a model not listed above."""
+    override = os.getenv("EMBEDDING_DIM")
+    if override:
+        return int(override)
+    name = model_name or embedding_model_name()
+    if name not in MODEL_DIMENSIONS:
+        raise ValueError(f"Unknown embedding model {name}: set EMBEDDING_DIM to its vector size.")
+    return MODEL_DIMENSIONS[name]
 
 
 class EmbeddingGenerator:
-    """Generate normalized 384-dimensional embeddings through Cloudflare."""
+    """Generate normalized embeddings through Cloudflare Workers AI."""
 
     def __init__(self, model_name: Optional[str] = None, device: Optional[str] = None):
         self.provider = os.getenv("EMBEDDING_PROVIDER", "cloudflare").lower()
-        self.model_name = model_name or os.getenv("EMBEDDING_MODEL", DEFAULT_MODEL)
-        self.embedding_dim = 384
+        self.model_name = model_name or embedding_model_name()
+        self.embedding_dim = embedding_dimension(self.model_name)
         self.device = device
         self.batch_size = int(os.getenv("EMBEDDING_BATCH_SIZE", "32"))
         self.timeout = int(os.getenv("EMBEDDING_TIMEOUT_SECONDS", "60"))
 
         if self.provider != "cloudflare":
             raise ValueError("Set EMBEDDING_PROVIDER=cloudflare.")
-        self.account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
-        self.api_token = os.getenv("CLOUDFLARE_API_TOKEN")
-        if not self.account_id or not self.api_token:
+        if not cf_accounts.has_credentials():
             raise ValueError(
                 "Cloudflare embeddings require CLOUDFLARE_ACCOUNT_ID and "
                 "CLOUDFLARE_API_TOKEN."
             )
-        self.url = (
-            "https://api.cloudflare.com/client/v4/"
-            f"accounts/{self.account_id}/ai/run/{self.model_name}"
-        )
         logger.info("Using hosted embedding model: %s", self.model_name)
 
     def generate_embeddings(
@@ -51,15 +72,7 @@ class EmbeddingGenerator:
         batches: List[np.ndarray] = []
         for start in range(0, len(texts), size):
             batch = [text.strip() for text in texts[start:start + size]]
-            response = requests.post(
-                self.url,
-                headers={
-                    "Authorization": f"Bearer {self.api_token}",
-                    "Content-Type": "application/json",
-                },
-                json={"text": batch},
-                timeout=self.timeout,
-            )
+            response = cf_accounts.run(self.model_name, {"text": batch}, timeout=self.timeout)
             response.raise_for_status()
             payload = response.json()
             if payload.get("success") is False:

@@ -1,0 +1,569 @@
+{
+  "runs": {
+    "first run": {
+      "run_dir": "runs\\2026-12-05_irs_realworld",
+      "samples": [
+        {
+          "id": "r01",
+          "kind": "lookup",
+          "scores": {
+            "faithfulness": 0.6667,
+            "answer_relevancy": 0.958,
+            "context_precision": 0.0,
+            "context_recall": 0.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 132.5,
+          "judge_tokens": 25269
+        },
+        {
+          "id": "r02",
+          "kind": "lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.8277,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 152.1,
+          "judge_tokens": 23267
+        },
+        {
+          "id": "r03",
+          "kind": "procedure",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.8669,
+            "context_precision": 0.9167,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 159.8,
+          "judge_tokens": 25954
+        },
+        {
+          "id": "r04",
+          "kind": "arithmetic",
+          "scores": {
+            "faithfulness": 0.0,
+            "answer_relevancy": 0.7563,
+            "context_precision": 0.5833,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 131.3,
+          "judge_tokens": 24656
+        },
+        {
+          "id": "r05",
+          "kind": "rule",
+          "scores": {
+            "faithfulness": 0.6667,
+            "answer_relevancy": 0.8541,
+            "context_precision": 0.8056,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 128.8,
+          "judge_tokens": 24816
+        },
+        {
+          "id": "r06",
+          "kind": "rule, informal phrasing",
+          "scores": {
+            "faithfulness": 0.3333,
+            "answer_relevancy": 0.7759,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 0.5
+          },
+          "errors": {},
+          "seconds": 111.3,
+          "judge_tokens": 24129
+        },
+        {
+          "id": "r07",
+          "kind": "edge case",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9283,
+            "context_precision": 1.0,
+            "context_recall": 0.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 171.9,
+          "judge_tokens": 24417
+        },
+        {
+          "id": "r08",
+          "kind": "table lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9804,
+            "context_precision": 0.5889,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 164.4,
+          "judge_tokens": 23643
+        },
+        {
+          "id": "r09",
+          "kind": "table lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9395,
+            "context_precision": 0.45,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 146.0,
+          "judge_tokens": 23128
+        },
+        {
+          "id": "r10",
+          "kind": "rule",
+          "scores": {
+            "faithfulness": 0.6667,
+            "answer_relevancy": 0.9175,
+            "context_precision": 0.8667,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 137.3,
+          "judge_tokens": 27019
+        },
+        {
+          "id": "r11",
+          "kind": "summary",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.954,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 173.2,
+          "judge_tokens": 25487
+        },
+        {
+          "id": "r12",
+          "kind": "dense table lookup",
+          "scores": {
+            "faithfulness": 0.0,
+            "answer_relevancy": 0.0,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 127.7,
+          "judge_tokens": 18695
+        },
+        {
+          "id": "r13",
+          "kind": "cross-document",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.8147,
+            "context_precision": 0.3667,
+            "context_recall": 1.0,
+            "factual_correctness": 0.33
+          },
+          "errors": {},
+          "seconds": 155.8,
+          "judge_tokens": 25380
+        }
+      ]
+    },
+    "v4": {
+      "run_dir": "runs\\2026-12-05_irs_realworld_after_v4",
+      "samples": [
+        {
+          "id": "r01",
+          "kind": "lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9748,
+            "context_precision": 0.3333,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 161.0,
+          "judge_tokens": 23429
+        },
+        {
+          "id": "r02",
+          "kind": "lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.7828,
+            "context_precision": 0.5833,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 144.9,
+          "judge_tokens": 23500
+        },
+        {
+          "id": "r03",
+          "kind": "procedure",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.8137,
+            "context_precision": 0.8875,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 141.9,
+          "judge_tokens": 24760
+        },
+        {
+          "id": "r04",
+          "kind": "arithmetic",
+          "scores": {
+            "faithfulness": 0.0,
+            "answer_relevancy": 0.7105,
+            "context_precision": 0.5,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 135.1,
+          "judge_tokens": 24668
+        },
+        {
+          "id": "r05",
+          "kind": "rule",
+          "scores": {
+            "faithfulness": 0.3333,
+            "answer_relevancy": 0.9421,
+            "context_precision": 0.8875,
+            "context_recall": 1.0,
+            "factual_correctness": 0.5
+          },
+          "errors": {},
+          "seconds": 123.7,
+          "judge_tokens": 23494
+        },
+        {
+          "id": "r06",
+          "kind": "rule, informal phrasing",
+          "scores": {
+            "faithfulness": 0.5,
+            "answer_relevancy": 0.8329,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 160.4,
+          "judge_tokens": 23091
+        },
+        {
+          "id": "r07",
+          "kind": "edge case",
+          "scores": {
+            "faithfulness": 0.8333,
+            "answer_relevancy": 0.9212,
+            "context_precision": 0.0,
+            "context_recall": 0.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 182.6,
+          "judge_tokens": 25283
+        },
+        {
+          "id": "r08",
+          "kind": "table lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9727,
+            "context_precision": 0.5833,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 123.2,
+          "judge_tokens": 23508
+        },
+        {
+          "id": "r09",
+          "kind": "table lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.0,
+            "context_precision": 0.0,
+            "context_recall": 0.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 134.9,
+          "judge_tokens": 24119
+        },
+        {
+          "id": "r10",
+          "kind": "rule",
+          "scores": {
+            "faithfulness": 0.6667,
+            "answer_relevancy": 0.8651,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 167.2,
+          "judge_tokens": 29808
+        },
+        {
+          "id": "r11",
+          "kind": "summary",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9689,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 180.6,
+          "judge_tokens": 24776
+        },
+        {
+          "id": "r12",
+          "kind": "dense table lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.8168,
+            "context_precision": 0.95,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 181.5,
+          "judge_tokens": 27243
+        },
+        {
+          "id": "r13",
+          "kind": "cross-document",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.8028,
+            "context_precision": 0.8056,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 150.9,
+          "judge_tokens": 24115
+        }
+      ]
+    },
+    "v5": {
+      "run_dir": "runs\\2026-12-05_irs_realworld_after_v5",
+      "samples": [
+        {
+          "id": "r01",
+          "kind": "lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9748,
+            "context_precision": 0.5,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 72.0,
+          "judge_tokens": 23378
+        },
+        {
+          "id": "r02",
+          "kind": "lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.8767,
+            "context_precision": 0.5833,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 136.3,
+          "judge_tokens": 23233
+        },
+        {
+          "id": "r03",
+          "kind": "procedure",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.8628,
+            "context_precision": 0.8875,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 121.8,
+          "judge_tokens": 24739
+        },
+        {
+          "id": "r04",
+          "kind": "arithmetic",
+          "scores": {
+            "faithfulness": 0.0,
+            "answer_relevancy": 0.738,
+            "context_precision": 0.5,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 179.1,
+          "judge_tokens": 25331
+        },
+        {
+          "id": "r05",
+          "kind": "rule",
+          "scores": {
+            "faithfulness": 0.25,
+            "answer_relevancy": 0.7499,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 165.1,
+          "judge_tokens": 23582
+        },
+        {
+          "id": "r06",
+          "kind": "rule, informal phrasing",
+          "scores": {
+            "faithfulness": 0.6,
+            "answer_relevancy": 0.853,
+            "context_precision": 0.9167,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 147.2,
+          "judge_tokens": 23721
+        },
+        {
+          "id": "r07",
+          "kind": "edge case",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.0,
+            "context_precision": 0.0,
+            "context_recall": 0.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 165.9,
+          "judge_tokens": 25386
+        },
+        {
+          "id": "r08",
+          "kind": "table lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9727,
+            "context_precision": 0.5833,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 133.5,
+          "judge_tokens": 23184
+        },
+        {
+          "id": "r09",
+          "kind": "table lookup",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.9972,
+            "context_precision": 0.2,
+            "context_recall": 1.0,
+            "factual_correctness": 1.0
+          },
+          "errors": {},
+          "seconds": 120.9,
+          "judge_tokens": 21912
+        },
+        {
+          "id": "r10",
+          "kind": "rule",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.7624,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 184.8,
+          "judge_tokens": 29525
+        },
+        {
+          "id": "r11",
+          "kind": "summary",
+          "scores": {
+            "faithfulness": 1.0,
+            "answer_relevancy": 0.954,
+            "context_precision": 1.0,
+            "context_recall": 1.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 123.8,
+          "judge_tokens": 24954
+        },
+        {
+          "id": "r12",
+          "kind": "dense table lookup",
+          "scores": {
+            "faithfulness": 0.5,
+            "answer_relevancy": 0.9132,
+            "context_precision": 0.8056,
+            "context_recall": 0.0,
+            "factual_correctness": 0.0
+          },
+          "errors": {},
+          "seconds": 148.8,
+          "judge_tokens": 27373
+        },
+        {
+          "id": "r13",
+          "kind": "cross-document",
+          "scores": {
+            "faithfulness": 0.75,
+            "answer_relevancy": 0.7744,
+            "context_precision": 0.8875,
+            "context_recall": 1.0,
+            "factual_correctness": 0.5
+          },
+          "errors": {},
+          "seconds": 185.2,
+          "judge_tokens": 24439
+        }
+      ]
+    }
+  },
+  "judge_model": "openai/gpt-oss-20b",
+  "judge_reasoning": "low",
+  "ragas_version": "0.4.4",
+  "judge_tokens": 958411
+}

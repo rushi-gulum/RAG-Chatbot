@@ -76,7 +76,11 @@ class RAGASEvaluator:
     
     def __init__(self, evaluation_llm_client=None):
         """Initialize RAGAS evaluator with LLM client for evaluation"""
-        self.evaluation_llm = evaluation_llm_client or Groq(api_key=os.getenv("GROQ_API_KEY"))
+        if evaluation_llm_client is None:
+            # The app's Groq client, which rotates over every configured key.
+            from rag_pipeline.llm_generator import shared_groq_client
+            evaluation_llm_client = shared_groq_client()
+        self.evaluation_llm = evaluation_llm_client
         self.model_name = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")  # Best available model on this account
         
         # Initialize heuristic evaluator as fallback
@@ -618,8 +622,8 @@ def main():
     args = parser.parse_args()
     
     # Verify environment
-    if not os.getenv("GROQ_API_KEY"):
-        print("❌ Error: GROQ_API_KEY environment variable not set")
+    if not (os.getenv("GROQ_API_KEY") or os.getenv("GROQ_API_KEYS")):
+        print("❌ Error: GROQ_API_KEY (or GROQ_API_KEYS) environment variable not set")
         print("RAGAS evaluation requires an LLM for reference-free assessment")
         return
     

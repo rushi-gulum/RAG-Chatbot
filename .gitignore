@@ -184,3 +184,5 @@ frontend/tsconfig.tsbuildinfo
 *.temp
 .temp/
 tmp/
+# Vision-model results cached by rag_pipeline/vision_cache.py
+.vision_cache/
