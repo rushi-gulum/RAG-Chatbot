@@ -1,0 +1,309 @@
+[
+  {
+    "id": "q01",
+    "question": "How many thoughtful comments per day does the growth strategy recommend for the first 1,000 followers?",
+    "answerable": true,
+    "reference_answer": "10 to 20 thoughtful, multi-sentence comments daily",
+    "gold_chunk_ids": [
+      "f9ed6556-e1f1-4cb3-8d65-8f2dde6a56af"
+    ],
+    "gold_document_ids": [
+      "44991535-d20b-4bb5-a295-f8a161bdbbd7"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q02",
+    "question": "According to the growth strategy, what share of initial post reach can go beyond the creator's immediate network?",
+    "answerable": true,
+    "reference_answer": "Up to 60% of initial reach goes to interest-based clusters outside the immediate network.",
+    "gold_chunk_ids": [
+      "0a43f711-7580-40d5-8033-ab1ed7c260b2"
+    ],
+    "gold_document_ids": [
+      "44991535-d20b-4bb5-a295-f8a161bdbbd7"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q03",
+    "question": "How often should someone with 1,000 to 10,000 followers publish, according to the growth strategy?",
+    "answerable": true,
+    "reference_answer": "3 to 4 posts per week; multiple posts within 24 hours are penalized.",
+    "gold_chunk_ids": [
+      "16db8cd9-5b6b-4c23-be49-eb3b41ea22f9",
+      "92e2f14e-66d2-42a4-845c-2952f33f269c",
+      "f9ed6556-e1f1-4cb3-8d65-8f2dde6a56af",
+      "fda75616-5396-469d-8232-e153a12a950b"
+    ],
+    "gold_document_ids": [
+      "44991535-d20b-4bb5-a295-f8a161bdbbd7"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q04",
+    "question": "According to the growth document, how are comments exceeding 15 words weighted compared with shorter replies?",
+    "answerable": true,
+    "reference_answer": "Comments exceeding 15 words are valued 2.5 times higher than shorter replies.",
+    "gold_chunk_ids": [
+      "5037fda8-2079-4f52-8e79-ab4058774737"
+    ],
+    "gold_document_ids": [
+      "44991535-d20b-4bb5-a295-f8a161bdbbd7"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q05",
+    "question": "What PDF carousel length does the growth strategy recommend for architecture explanations?",
+    "answerable": true,
+    "reference_answer": "7 to 12 slides.",
+    "gold_chunk_ids": [
+      "16db8cd9-5b6b-4c23-be49-eb3b41ea22f9",
+      "8c5233dc-1d4a-49a2-a539-be31c0bb798b",
+      "fda75616-5396-469d-8232-e153a12a950b"
+    ],
+    "gold_document_ids": [
+      "44991535-d20b-4bb5-a295-f8a161bdbbd7"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q06",
+    "question": "What duration does the growth strategy recommend for short vertical videos?",
+    "answerable": true,
+    "reference_answer": "45 to 90 seconds.",
+    "gold_chunk_ids": [
+      "8c5233dc-1d4a-49a2-a539-be31c0bb798b",
+      "92e2f14e-66d2-42a4-845c-2952f33f269c",
+      "fda75616-5396-469d-8232-e153a12a950b"
+    ],
+    "gold_document_ids": [
+      "44991535-d20b-4bb5-a295-f8a161bdbbd7"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q07",
+    "question": "According to the growth strategy, how does receiving a reply to a DM affect visibility of the next post?",
+    "answerable": true,
+    "reference_answer": "The peer is 90% more likely to see the creator's next organic post.",
+    "gold_chunk_ids": [
+      "16db8cd9-5b6b-4c23-be49-eb3b41ea22f9",
+      "21ac88f9-70af-439c-955a-4148352d197b",
+      "5b2051cf-6695-4123-83f5-cc52c6860bec"
+    ],
+    "gold_document_ids": [
+      "44991535-d20b-4bb5-a295-f8a161bdbbd7"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q08",
+    "question": "According to the growth document, what visibility boost is associated with responding to comments within 60 minutes?",
+    "answerable": true,
+    "reference_answer": "A 35% visibility boost.",
+    "gold_chunk_ids": [
+      "16db8cd9-5b6b-4c23-be49-eb3b41ea22f9",
+      "5b2051cf-6695-4123-83f5-cc52c6860bec",
+      "fda75616-5396-469d-8232-e153a12a950b"
+    ],
+    "gold_document_ids": [
+      "44991535-d20b-4bb5-a295-f8a161bdbbd7"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q09",
+    "question": "What are the five blocks of the About section in the LinkedIn Optimization Toolkit?",
+    "answerable": true,
+    "reference_answer": "Hook, Proof, Method, Stack, and CTA.",
+    "gold_chunk_ids": [
+      "4f1cdb3d-5278-497a-8dfb-31860660c999",
+      "58cff7c8-101e-40e9-8794-06fd9ed2dcf2"
+    ],
+    "gold_document_ids": [
+      "22041f02-6f85-4572-9e43-93431dd1bcab"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q10",
+    "question": "What should go in each of the three Featured slots according to the LinkedIn Optimization Toolkit?",
+    "answerable": true,
+    "reference_answer": "Slot 1 is a deployed system or case study with metrics; slot 2 is the best/highest-engagement post; slot 3 is an architecture diagram or cost analysis.",
+    "gold_chunk_ids": [
+      "4f1cdb3d-5278-497a-8dfb-31860660c999",
+      "85418948-aa51-4dc7-85bd-2ed1610df727"
+    ],
+    "gold_document_ids": [
+      "22041f02-6f85-4572-9e43-93431dd1bcab"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q11",
+    "question": "What connection acceptance rate should be checked at the day-14 audit in the toolkit?",
+    "answerable": true,
+    "reference_answer": "A target of 40% or higher.",
+    "gold_chunk_ids": [
+      "d97d806a-aa8b-4646-86e7-51526f74e78e",
+      "eb331d1e-ff18-4bc1-bee5-ad7afdbd796e"
+    ],
+    "gold_document_ids": [
+      "22041f02-6f85-4572-9e43-93431dd1bcab"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q12",
+    "question": "What core question must a headline answer according to the LinkedIn Optimization Toolkit?",
+    "answerable": true,
+    "reference_answer": "What outcome do you deliver, and for whom?",
+    "gold_chunk_ids": [
+      "727adc0c-cf9d-4ac6-b364-acb79e47837a",
+      "eb331d1e-ff18-4bc1-bee5-ad7afdbd796e"
+    ],
+    "gold_document_ids": [
+      "22041f02-6f85-4572-9e43-93431dd1bcab"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q13",
+    "question": "Should the profile location reflect the current city or target job market, according to the toolkit?",
+    "answerable": true,
+    "reference_answer": "Set the location to the target job market if it differs from the current city.",
+    "gold_chunk_ids": [
+      "4f1cdb3d-5278-497a-8dfb-31860660c999"
+    ],
+    "gold_document_ids": [
+      "22041f02-6f85-4572-9e43-93431dd1bcab"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q14",
+    "question": "How many pages are included in the basic VW website setup?",
+    "answerable": true,
+    "reference_answer": "Up to 5 pages.",
+    "gold_chunk_ids": [
+      "170129f8-ffff-4c5e-be0a-9292d73f7c1f"
+    ],
+    "gold_document_ids": [
+      "9555b4b8-eda8-4b2b-8c58-290794fa61ca"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q15",
+    "question": "How long is support and maintenance included in the VW Growth Package?",
+    "answerable": true,
+    "reference_answer": "3 months of support and maintenance.",
+    "gold_chunk_ids": [
+      "170129f8-ffff-4c5e-be0a-9292d73f7c1f"
+    ],
+    "gold_document_ids": [
+      "9555b4b8-eda8-4b2b-8c58-290794fa61ca"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q16",
+    "question": "How many blogs and what search optimizations are included in the VW Growth Package?",
+    "answerable": true,
+    "reference_answer": "3 blogs writing and publishing, plus SEO and AEO optimization.",
+    "gold_chunk_ids": [
+      "170129f8-ffff-4c5e-be0a-9292d73f7c1f"
+    ],
+    "gold_document_ids": [
+      "9555b4b8-eda8-4b2b-8c58-290794fa61ca"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q17",
+    "question": "Does the VW Lead Generation package include Google Business and Search Console setup?",
+    "answerable": true,
+    "reference_answer": "Yes, Google Business and Search Console setup is included.",
+    "gold_chunk_ids": [
+      "170129f8-ffff-4c5e-be0a-9292d73f7c1f"
+    ],
+    "gold_document_ids": [
+      "9555b4b8-eda8-4b2b-8c58-290794fa61ca"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q18",
+    "question": "Which two contact phone numbers are listed in the VW website packages document?",
+    "answerable": true,
+    "reference_answer": "7039803042 and 8668741902.",
+    "gold_chunk_ids": [
+      "170129f8-ffff-4c5e-be0a-9292d73f7c1f"
+    ],
+    "gold_document_ids": [
+      "9555b4b8-eda8-4b2b-8c58-290794fa61ca"
+    ],
+    "document_ids": null
+  },
+  {
+    "id": "q19",
+    "question": "What exact monthly price in rupees is listed for the VW Growth Package?",
+    "answerable": false,
+    "reference_answer": "The available documents do not provide the requested information; explicitly state insufficient evidence.",
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "document_ids": null
+  },
+  {
+    "id": "q20",
+    "question": "How many calendar days does VW promise to deliver the basic website?",
+    "answerable": false,
+    "reference_answer": "The available documents do not provide the requested information; explicitly state insufficient evidence.",
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "document_ids": null
+  },
+  {
+    "id": "q21",
+    "question": "What is Airbnb's cancellation refund policy according to the uploaded documents?",
+    "answerable": false,
+    "reference_answer": "The available documents do not provide the requested information; explicitly state insufficient evidence.",
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "document_ids": null
+  },
+  {
+    "id": "q22",
+    "question": "What is the date of birth of the founder of VW according to these documents?",
+    "answerable": false,
+    "reference_answer": "The available documents do not provide the requested information; explicitly state insufficient evidence.",
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "document_ids": null
+  },
+  {
+    "id": "q23",
+    "question": "Using only the selected website document, what are the five blocks of a LinkedIn About section?",
+    "answerable": false,
+    "reference_answer": "The available documents do not provide the requested information; explicitly state insufficient evidence.",
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "document_ids": [
+      "9555b4b8-eda8-4b2b-8c58-290794fa61ca"
+    ]
+  },
+  {
+    "id": "q24",
+    "question": "Using only the selected toolkit document, how many pages does VW's basic website package include?",
+    "answerable": false,
+    "reference_answer": "The available documents do not provide the requested information; explicitly state insufficient evidence.",
+    "gold_chunk_ids": [],
+    "gold_document_ids": [],
+    "document_ids": [
+      "22041f02-6f85-4572-9e43-93431dd1bcab"
+    ]
+  }
+]
