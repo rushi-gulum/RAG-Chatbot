@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import { HStack, StackItem, VStack } from "@astryxdesign/core/Layout";
@@ -9,7 +9,10 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Text } from "@astryxdesign/core/Text";
-import { DocumentTextIcon, ExclamationTriangleIcon } from "@heroicons/react/24/outline";
+import { Button } from "@astryxdesign/core/Button";
+import {
+  DocumentTextIcon, ExclamationTriangleIcon, MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon,
+} from "@heroicons/react/24/outline";
 
 /**
  * The passage a citation points to, or a whole document opened from the library (`documentId`
@@ -316,48 +319,91 @@ async function openPassage(target: PassageTarget, apiFetch: ApiFetch, signal: Ab
   };
 }
 
+// Zoom is relative to the panel's width: 1 fits a page edge to edge.
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4];
+const MIN_ZOOM = ZOOM_STEPS[0];
+const MAX_ZOOM = ZOOM_STEPS[ZOOM_STEPS.length - 1];
+const clampZoom = (zoom: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+// Browsers refuse or blank canvases past about 16.7M pixels (iOS Safari); a page that would be
+// larger at a high zoom is drawn at the most that fits and stretched the rest of the way.
+const MAX_CANVAS_PIXELS = 16_000_000;
+
+/**
+ * One page, drawn at exactly one canvas pixel per screen pixel. `pixelWidth` is in device pixels,
+ * and the page's CSS size is derived from it, so the browser never resamples the canvas (a
+ * resampled canvas is what makes text look soft, notably at 125% and 150% display scaling).
+ */
 function PdfPage({
-  pdf, number, size, width, marks, isFirstMatch,
-}: { pdf: PDFDocumentProxy; number: number; size: PageSize; width: number; marks: PageMarks | undefined; isFirstMatch: boolean }) {
+  pdf, number, size, pixelWidth, dpr, marks, isFirstMatch,
+}: {
+  pdf: PDFDocumentProxy; number: number; size: PageSize; pixelWidth: number; dpr: number;
+  marks: PageMarks | undefined; isFirstMatch: boolean;
+}) {
   const pageRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isNear, setIsNear] = useState(isFirstMatch);
+  const pixelHeight = Math.round((pixelWidth * size.height) / size.width);
 
-  // Draw pages only as they come near, so long documents open quickly.
+  // Draw pages only while they are near the view, so long documents open quickly and zoomed-in
+  // pages far away give their memory back.
   useEffect(() => {
     const element = pageRef.current;
     if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setIsNear(true), { rootMargin: "800px 0px" });
+    const observer = new IntersectionObserver(([entry]) => setIsNear(entry.isIntersecting), { rootMargin: "1200px 1200px" });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!isNear || !width || !canvas) return;
+    if (!canvas) return;
+    if (!isNear || !pixelWidth) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
     let cancelled = false;
     let task: { cancel: () => void; promise: Promise<void> } | null = null;
-    void pdf.getPage(number).then((page) => {
-      if (cancelled) return;
-      const scale = (width / size.width) * (window.devicePixelRatio || 1);
-      const viewport = page.getViewport({ scale });
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      task = page.render({ canvas, viewport });
-      task.promise.catch(() => undefined);
-    });
+    const fit = Math.min(1, Math.sqrt(MAX_CANVAS_PIXELS / (pixelWidth * pixelHeight)));
+    const drawWidth = Math.floor(pixelWidth * fit);
+    const drawHeight = Math.floor(pixelHeight * fit);
+    // While zooming, the old drawing stays up (stretched) until the new one is ready; a short wait
+    // keeps a pinch from starting a render on every step.
+    const timer = window.setTimeout(() => {
+      void pdf.getPage(number).then((page) => {
+        if (cancelled) return;
+        const viewport = page.getViewport({ scale: drawWidth / size.width });
+        const buffer = document.createElement("canvas");
+        buffer.width = drawWidth;
+        buffer.height = drawHeight;
+        task = page.render({ canvas: buffer, viewport });
+        task.promise
+          .then(() => {
+            if (cancelled) return;
+            canvas.width = drawWidth;
+            canvas.height = drawHeight;
+            canvas.getContext("2d")?.drawImage(buffer, 0, 0);
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            buffer.width = 0;
+            buffer.height = 0;
+          });
+      });
+    }, canvas.width ? 120 : 0);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
       task?.cancel();
     };
-  }, [isNear, width, pdf, number, size.width]);
+  }, [isNear, pixelWidth, pixelHeight, pdf, number, size.width]);
 
   return (
     <section
       ref={pageRef}
       aria-label={`Page ${number}`}
       className="vw-pdf-page"
-      style={{ aspectRatio: `${size.width} / ${size.height}` }}
+      style={{ width: `${pixelWidth / dpr}px`, height: `${pixelHeight / dpr}px` }}
     >
       <canvas ref={canvasRef} className="vw-pdf-canvas" />
       {marks?.band && (
@@ -390,7 +436,13 @@ export function DocumentViewer({
 }: { target: PassageTarget; apiFetch: ApiFetch; onLocate: (location: PassageLocation) => void }) {
   const [state, setState] = useState<ViewerState>({ status: "loading" });
   const [width, setWidth] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [dpr, setDpr] = useState(() => (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1));
+  const [isPanning, setIsPanning] = useState(false);
   const scrollerRef = useRef<HTMLElement>(null);
+  // The point that stays under the pointer (or the panel's centre) while the zoom changes.
+  const zoomAnchorRef = useRef<{ x: number; y: number; left: number; top: number; from: number } | null>(null);
+  const scrolledForRef = useRef<ViewerState | null>(null);
   const onLocateRef = useRef(onLocate);
   onLocateRef.current = onLocate;
   const apiFetchRef = useRef(apiFetch);
@@ -430,8 +482,8 @@ export function DocumentViewer({
     const scroller = scrollerRef.current;
     if (!scroller || state.status !== "pdf") return;
     let frame = 0;
-    // Pages span the panel edge to edge.
-    const measure = () => setWidth(scroller.clientWidth);
+    // At zoom 1 pages span the panel edge to edge; the fractional width keeps them pixel-exact.
+    const measure = () => setWidth(scroller.getBoundingClientRect().width);
     measure();
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
@@ -444,17 +496,107 @@ export function DocumentViewer({
     };
   }, [state.status]);
 
-  // Bring the passage into view, a third of the way down the panel.
+  // Redraw when the display scale changes (browser zoom, or the window moving to another screen).
+  useEffect(() => {
+    const query = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    const update = () => setDpr(window.devicePixelRatio || 1);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [dpr]);
+
+  // Page width in device pixels. A page narrower than the panel is centred, so the space either
+  // side is kept to whole device pixels too.
+  const panelPixels = Math.round(width * dpr);
+  let pagePixels = Math.round(width * zoom * dpr);
+  if (pagePixels < panelPixels && (panelPixels - pagePixels) % 2) pagePixels -= 1;
+  const pageWidth = pagePixels / dpr;
+
+  const zoomTo = (next: number, point?: { clientX: number; clientY: number }) => {
+    const scroller = scrollerRef.current;
+    const target = clampZoom(Math.round(next * 100) / 100);
+    if (!scroller || target === zoom) return;
+    const rect = scroller.getBoundingClientRect();
+    const x = point ? point.clientX - rect.left : rect.width / 2;
+    const y = point ? point.clientY - rect.top : rect.height / 2;
+    zoomAnchorRef.current ??= { x, y, left: scroller.scrollLeft + x, top: scroller.scrollTop + y, from: pageWidth };
+    setZoom(target);
+  };
+  const zoomStep = (direction: 1 | -1) => {
+    const next = direction > 0
+      ? ZOOM_STEPS.find((step) => step > zoom + 0.01)
+      : [...ZOOM_STEPS].reverse().find((step) => step < zoom - 0.01);
+    zoomTo(next ?? (direction > 0 ? MAX_ZOOM : MIN_ZOOM));
+  };
+
+  // Keep the anchored point in place after a zoom.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const anchor = zoomAnchorRef.current;
+    if (!scroller || !anchor) return;
+    zoomAnchorRef.current = null;
+    if (!anchor.from) return;
+    const ratio = pageWidth / anchor.from;
+    scroller.scrollLeft = anchor.left * ratio - anchor.x;
+    scroller.scrollTop = anchor.top * ratio - anchor.y;
+  }, [pageWidth]);
+
+  // Ctrl + wheel, and a trackpad pinch (which browsers send as one), zoom around the pointer.
+  const zoomRef = useRef(zoomTo);
+  zoomRef.current = zoomTo;
+  const currentZoomRef = useRef(zoom);
+  currentZoomRef.current = zoom;
   useEffect(() => {
     const scroller = scrollerRef.current;
-    if (state.status !== "pdf" || !width || !scroller) return;
+    if (!scroller || state.status !== "pdf") return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+      zoomRef.current(currentZoomRef.current * Math.exp(-delta * 0.0025), event);
+    };
+    scroller.addEventListener("wheel", onWheel, { passive: false });
+    return () => scroller.removeEventListener("wheel", onWheel);
+  }, [state.status]);
+
+  // When a page is wider than the panel, drag with the mouse to move around it.
+  const canPan = pagePixels > panelPixels;
+  const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    const scroller = scrollerRef.current;
+    if (!canPan || !scroller || event.pointerType !== "mouse" || event.button !== 0) return;
+    panRef.current = { x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop };
+    scroller.setPointerCapture(event.pointerId);
+    setIsPanning(true);
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const scroller = scrollerRef.current;
+    const pan = panRef.current;
+    if (!scroller || !pan) return;
+    scroller.scrollLeft = pan.left - (event.clientX - pan.x);
+    scroller.scrollTop = pan.top - (event.clientY - pan.y);
+  };
+  const endPan = () => {
+    panRef.current = null;
+    setIsPanning(false);
+  };
+
+  // Bring the passage into view, a third of the way down the panel, once per opened document.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (state.status !== "pdf" || !width || !scroller || scrolledForRef.current === state) return;
+    scrolledForRef.current = state;
     const mark = scroller.querySelector<HTMLElement>("[data-first='true']");
     if (!mark) {
-      scroller.scrollTo({ top: 0 });
+      scroller.scrollTo({ top: 0, left: 0 });
       return;
     }
-    const offset = mark.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    scroller.scrollTo({ top: scroller.scrollTop + offset - scroller.clientHeight / 3, behavior: "smooth" });
+    const markRect = mark.getBoundingClientRect();
+    const scrollerRect = scroller.getBoundingClientRect();
+    scroller.scrollTo({
+      top: scroller.scrollTop + markRect.top - scrollerRect.top - scroller.clientHeight / 3,
+      left: Math.max(0, scroller.scrollLeft + markRect.left - scrollerRect.left - scroller.clientWidth / 8),
+      behavior: "smooth",
+    });
   }, [state, width]);
 
   if (state.status === "loading") {
@@ -502,8 +644,8 @@ export function DocumentViewer({
   }
 
   return (
-    <StackItem size="fill" isScrollable ref={scrollerRef} className="vw-pdf-scroller">
-      <VStack gap={1}>
+    <StackItem size="fill" className="vw-pdf-viewer">
+      <VStack height="100%">
         {state.firstPage == null && !state.isWhole && (
           <VStack padding={3}>
             <Text type="supporting" color="secondary">
@@ -511,17 +653,61 @@ export function DocumentViewer({
             </Text>
           </VStack>
         )}
-        {state.pages.map((size, index) => (
-          <PdfPage
-            key={index}
-            pdf={state.pdf}
-            number={index + 1}
-            size={size}
-            width={width}
-            marks={state.marks.get(index + 1)}
-            isFirstMatch={state.firstPage === index + 1}
+        <StackItem
+          size="fill"
+          isScrollable
+          ref={scrollerRef}
+          className="vw-pdf-scroller"
+          data-pan={canPan ? (isPanning ? "active" : "ready") : undefined}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
+        >
+          <VStack gap={1} hAlign="center" className="vw-pdf-pages">
+            {state.pages.map((size, index) => (
+              <PdfPage
+                key={index}
+                pdf={state.pdf}
+                number={index + 1}
+                size={size}
+                pixelWidth={pagePixels}
+                dpr={dpr}
+                marks={state.marks.get(index + 1)}
+                isFirstMatch={state.firstPage === index + 1}
+              />
+            ))}
+          </VStack>
+        </StackItem>
+        <HStack gap={0.5} vAlign="center" className="vw-pdf-zoom">
+          <Button
+            label="Zoom out"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            icon={<Icon icon={MagnifyingGlassMinusIcon} size="sm" />}
+            isDisabled={zoom <= MIN_ZOOM}
+            onClick={() => zoomStep(-1)}
           />
-        ))}
+          <Button
+            label="Fit to width"
+            tooltip="Fit to width"
+            variant="ghost"
+            size="sm"
+            onClick={() => zoomTo(1)}
+          >
+            {`${Math.round(zoom * 100)}%`}
+          </Button>
+          <Button
+            label="Zoom in"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            icon={<Icon icon={MagnifyingGlassPlusIcon} size="sm" />}
+            isDisabled={zoom >= MAX_ZOOM}
+            onClick={() => zoomStep(1)}
+          />
+        </HStack>
       </VStack>
     </StackItem>
   );

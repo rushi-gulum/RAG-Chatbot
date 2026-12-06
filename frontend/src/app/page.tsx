@@ -12,10 +12,12 @@ import { Text, Heading } from "@astryxdesign/core/Text";
 import {
   ChatComposer,
   ChatComposerDrawer,
+  ChatDictationButton,
   ChatLayout,
   ChatMessage,
   ChatMessageBubble,
   ChatMessageList,
+  useSpeechRecognition,
 } from "@astryxdesign/core/Chat";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Card } from "@astryxdesign/core/Card";
@@ -129,6 +131,35 @@ const UPLOAD_STEP_LABEL: Record<UploadStep, string> = {
 // Shared by the container query and the JS check in openLibrary.
 const MOBILE_MAX_WIDTH = 767;
 
+/** Adds spoken words to the end of a draft, with one space between. */
+function appendSpoken(draft: string, spoken: string) {
+  const words = spoken.trim();
+  if (!words) return draft;
+  return draft.trim() ? `${draft.trimEnd()} ${words}` : words;
+}
+
+/** What to tell someone when voice input fails, by the browser's error code; null says nothing. */
+function voiceErrorMessage(error: string): string | null {
+  switch (error) {
+    case "aborted":
+      return null; // Stopped on purpose, such as by sending.
+    case "not-allowed":
+      return typeof window !== "undefined" && !window.isSecureContext
+        ? "Voice input only works on a secure (https) address."
+        : "Microphone access is blocked. Allow it from the icon at the left of the address bar, then tap the mic again.";
+    case "service-not-allowed":
+      return "Voice input isn't available in this browser. Try Chrome, Edge or Safari.";
+    case "audio-capture":
+      return "No microphone was found. Connect one, then tap the mic again.";
+    case "no-speech":
+      return "Didn't hear anything. Tap the mic and try again.";
+    case "network":
+      return "Voice input needs an internet connection. Check it, then tap the mic again.";
+    default:
+      return "Voice input stopped unexpectedly. Tap the mic to try again.";
+  }
+}
+
 const root: CSSProperties = {
   height: "100%",
   width: "100%",
@@ -235,6 +266,25 @@ const WORKSPACE_CSS = `
    long document names truncate inside the composer instead of running past it. */
 .astryx-chat-composer-drawer > [id] > * { min-width: 0; }
 .vw-composer-docs { min-width: 0; max-width: 100%; }
+/* The composer as one row, like a messaging app: attach, the text box, then mic and send. The box
+   starts one line tall and grows with the question; the buttons stay on its last line. */
+.vw-composer > :has(> * > .astryx-chat-composer-input) {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: var(--spacing-1);
+  padding-block: var(--spacing-1-5);
+  padding-inline: var(--spacing-2);
+  border-radius: var(--radius-chat);
+}
+.vw-composer > :has(> * > .astryx-chat-composer-input) > * { margin: 0; flex-shrink: 0; }
+.vw-composer > :has(> * > .astryx-chat-composer-input) > :has(> .astryx-chat-composer-input) {
+  flex: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  align-self: center;
+  padding-block: var(--spacing-1);
+}
+.vw-composer .astryx-chat-composer-input { max-height: 40vh; overflow-y: auto; }
 /* Library rows: a small tile naming the file type, coral for PDFs, quiet for the rest. */
 .vw-file-tile {
   width: var(--spacing-8);
@@ -287,11 +337,29 @@ const WORKSPACE_CSS = `
 /* Cited passage viewer: PDF pages on a muted desk, the passage marked in the accent. */
 /* Pages run the full width of the panel; a thin muted gap separates them. It still scrolls,
    by wheel, touch and keys, without a visible scrollbar. */
-.vw-pdf-scroller { background: var(--color-background-muted); scrollbar-width: none; }
+.vw-pdf-viewer { position: relative; min-height: 0; }
+.vw-pdf-scroller { background: var(--color-background-muted); scrollbar-width: none; overflow: auto; overscroll-behavior: contain; }
 .vw-pdf-scroller::-webkit-scrollbar { display: none; }
+.vw-pdf-scroller[data-pan="ready"] { cursor: grab; }
+.vw-pdf-scroller[data-pan="active"] { cursor: grabbing; user-select: none; }
+/* Pages wider than the panel (zoomed in) start at its left edge so all of them can be scrolled to;
+   narrower ones are centred. The bottom space keeps the last page clear of the zoom bar. */
+.vw-pdf-pages { width: max-content; min-width: 100%; padding-block-end: var(--spacing-12); }
+/* The zoom bar floats over the bottom of the document. */
+.vw-pdf-zoom {
+  position: absolute;
+  bottom: var(--spacing-3);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--spacing-0-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-background-popover);
+  box-shadow: var(--shadow-med);
+}
+.vw-pdf-zoom .astryx-button { border-radius: var(--radius-full); }
 .vw-pdf-page {
   position: relative;
-  width: 100%;
   flex-shrink: 0;
   background: white;
   overflow: hidden;
@@ -1141,6 +1209,22 @@ export default function Home() {
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [query, setQuery] = useState("");
+  // Speaking a question adds it to the draft; the mic only shows in browsers that support it.
+  // The plain recognizer rather than useChatDictation, which turns speech it hears as loud into
+  // capitals ("caps lock by voice") and would garble a question said firmly.
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const dictation = useSpeechRecognition({
+    onStart: () => setVoiceNotice(null),
+    onResult: (spoken) => setQuery((draft) => appendSpoken(draft, spoken)),
+    onError: ({ error }) => {
+      const message = voiceErrorMessage(error);
+      if (message) setVoiceNotice(message);
+    },
+  });
+  // Words still being recognised show in the box as they are spoken; they join the draft for
+  // good once the browser settles on them.
+  const liveWords = dictation.isListening ? dictation.interimTranscript.trim() : "";
+  const shownQuery = liveWords ? appendSpoken(query, liveWords) : query;
   const [documentFilter, setDocumentFilter] = useState("");
   const [sessionSearch, setSessionSearch] = useState("");
   const [showAllSessions, setShowAllSessions] = useState(false);
@@ -2072,12 +2156,33 @@ export default function Home() {
     </SideNav>
   );
 
+  // One line, like a messaging app: what the question will search is said in the placeholder
+  // instead of a header row above the text box.
+  const composerPlaceholder = isSignedOut
+    ? "Sign in to ask your library"
+    : selectedDocumentItems.length
+      ? `Ask about the ${selectedDocumentItems.length === 1 ? "selected document" : `${selectedDocumentItems.length} selected documents`}…`
+      : documents.length === 0
+        ? "Add documents, then ask a question…"
+        : `Ask a question about your ${documents.length === 1 ? "document" : `${documents.length} documents`}…`;
+
   const composer = (
     <ChatComposer
-      value={query}
-      onChange={setQuery}
-      onSubmit={(value) => void submitQuery(value)}
-      placeholder={isSignedOut ? "Sign in to ask your library" : "Ask a question about your documents…"}
+      value={shownQuery}
+      onChange={(next) => {
+        // Keep only the settled text: words still being recognised are added back on display.
+        setQuery(liveWords && next.endsWith(liveWords) ? next.slice(0, -liveWords.length).trimEnd() : next);
+        setVoiceNotice(null);
+      }}
+      onSubmit={(value) => {
+        // Sending ends the dictation, so late words don't land in the emptied box.
+        if (dictation.isListening) dictation.abort();
+        setVoiceNotice(null);
+        void submitQuery(value);
+      }}
+      status={voiceNotice ? { type: "warning", message: voiceNotice } : undefined}
+      className="vw-composer"
+      placeholder={composerPlaceholder}
       isDisabled={busy || isSignedOut}
       drawer={
         selectedDocumentItems.length > 0 ? (
@@ -2121,17 +2226,7 @@ export default function Home() {
       headerActions={
         <Button label="Add or choose documents" variant="ghost" size="sm" isIconOnly icon={<Icon icon={PaperClipIcon} size="sm" />} onClick={openLibrary} />
       }
-      headerContext={
-        <Text type="supporting" color="secondary">
-          {selectedDocumentItems.length
-            ? `Searching ${selectedDocumentItems.length} of ${documents.length}`
-            : documents.length === 0
-              ? "No documents yet"
-              : documents.length === 1
-                ? "Searching 1 document"
-                : `Searching all ${documents.length} documents`}
-        </Text>
-      }
+      sendActions={<ChatDictationButton dictation={dictation} size="sm" label="Ask by voice" />}
     />
   );
 
