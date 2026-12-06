@@ -2435,7 +2435,7 @@ export default function Home() {
                   {`${projectDialog.skipped} ${projectDialog.skipped === 1 ? "file was" : "files were"} left out: only PDF, DOCX and TXT files can be added.`}
                 </Text>
               )}
-              <Text type="supporting" color="secondary">You can add more later from the project's library, with Add or by dropping files on it.</Text>
+              <Text type="supporting" color="secondary">You can add more later from the project&apos;s library, with Add or by dropping files on it.</Text>
             </VStack>
           )}
           <HStack gap={2} hAlign="end">
